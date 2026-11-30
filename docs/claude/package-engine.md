@@ -131,6 +131,9 @@ adds that dpkg does not have are a warning, never a refusal, and the update
 installs none. Measured on the reference host the same day: `home-manager`
 declares `docker.io` + `docker-compose-v2` (the host runs `docker-ce`) and
 `desk` declares `coturn` (absent) — a strict apt check would have frozen both.
+(History: `home-manager` has declared `apt: []` since its PR #11 of 2026-11-30,
+and its manifest test refuses any Docker package name; Docker comes from the
+`docker` feature below.)
 A packages directory that is missing or unreadable while packages are
 recorded is now an `UpdateError` (`discover(strict=True)`), not a list of
 packages "not followed" with exit 0. `units.refresh` notes each unit in
