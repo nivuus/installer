@@ -152,6 +152,10 @@ PROBE_PS = (
     "Where-Object { $_.CommandLine -like '*" + SESSION_SCRIPT + "*' }); "
     "$stream = $null; if ($s.Count -gt 0) { $stream = (($s | ForEach-Object "
     "{ \"PID $($_.ProcessId)\" }) -join ', ') }; "
+    # Honest for the update: Test-Path here runs in the same WinRM network
+    # logon, and the same PowerShell, as update-agent.ps1 reading the staged
+    # files from that letter; the drive letters of the share services
+    # (LocalSystem) are global, so no logon sees a letter another does not.
     "$share = Test-Path '" + SHARE_LETTER + ":\\'; "
     "[Console]::Out.Write((@{sha256 = $sha; running = $run; streaming = $stream; "
     "share = $share} | ConvertTo-Json -Compress))"

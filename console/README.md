@@ -317,6 +317,26 @@ Tests:
 - `make -C console test-guest-ps` runs the real script under pwsh against
   `tests/fake_guest_agent.ps1`.
 
+### The virtio-fs shares after a wake from hibernation
+
+A wake from S4 runs a new QEMU and new `virtiofsd` processes, while Windows
+resumes the previous `virtiofs.exe` services, still `Running` on a FUSE
+session that no longer exists: `E:` to `H:` stay listed but nothing opens
+through them, silently. The host brings them back: `guest/share_heal.py`, run by `nivuus-guest-share-heal.timer`
+(every 30 s), contacts the guest once per boot of it (each resume is a new
+libvirt domain id) and every 5 minutes after, reads one directory entry
+through every share the domain declares (`guest/share-heal.ps1`, sent inline
+over WinRM because the share itself may be dead), and restarts only the
+`NivuusShare_*` services whose letter does not answer. Each outcome is one
+`share-heal:` journal line; a share still dead after its restart keeps the
+unit failed until a later look (5 minutes on) finds it answering. `--dry-run` says what it would restart.
+State is kept in `/var/lib/nivuus/guest-share-heal.json`. The reasoning, with
+its sources, is the module's docstring.
+
+Tests: `tests/test_console_share_heal.py` (decisions and seams) and
+`tests/test_share_heal.ps1` (the guest script, in `make -C console
+test-guest-ps`).
+
 ## Limites connues
 
 The host-side scripts were brought into the repository **verbatim** from the

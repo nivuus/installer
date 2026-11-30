@@ -191,3 +191,15 @@ things about it are easy to break:
   reads "no ISO + media-less domain on the right disk" as done, so nothing
   rebuilds it. `PROVISION_VERSION` was left at `B4`: the stage list did not
   move and a guest provisioned with an agent is identical.
+
+* **The virtio-fs shares die at every wake from S4, and the host heals them
+  (2026-11-30).** S4 ends QEMU, so the wake runs new `virtiofsd` processes;
+  Windows resumes the old `virtiofs.exe`, which sends `FUSE_INIT` only from
+  its service `Start()` (or a PnP arrival, never a power transition), so the
+  new daemon never gets a session. Letters still listed but unreadable,
+  services `Running`, no event. `guest/share_heal.py` + `nivuus-guest-share-heal.timer` (armed by
+  `activate`, so `nivuus update console` alone reaches an already provisioned
+  guest) probes each share with real I/O once per domain id and every 5 min,
+  and restarts only the dead ones. `share-heal.ps1` travels inline over WinRM
+  and must fit cmd.exe's 8191-character line (tested). Debt C6 in
+  `docs/console-dettes.md`.
