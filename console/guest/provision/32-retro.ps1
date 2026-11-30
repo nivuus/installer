@@ -145,7 +145,7 @@ try {
     }
     # Invoke-Native: under 'Stop', 5.1 turns pip's "not on PATH" stderr warning
     # into a terminating error after a SUCCESSFUL install (first real run, 2026-11-30).
-    Invoke-Native { & $python -m pip install --no-warn-script-location --no-index --find-links $wheels --upgrade retro } |
+    Invoke-Python { & $python -m pip install --no-warn-script-location --no-index --find-links $wheels --upgrade retro } |
         ForEach-Object { Write-Host $_ }
     if ($LASTEXITCODE -ne 0) { throw "pip install retro a rendu $LASTEXITCODE" }
     $retroExe = Join-Path $PythonRoot 'Scripts\retro.exe'
@@ -154,15 +154,15 @@ try {
     # elle decrirait le paquet PRECEDENT - le mensonge meme que cette cle
     # existe pour empecher. Un echec ne leve pas : argparse rend 2 sur un
     # paquet anterieur a cette sous-commande, et c est le constat cherche.
-    $identite = @(Invoke-Native { & $retroExe identite })
+    $identite = @(Invoke-Python { & $retroExe identite })
     if ($LASTEXITCODE -eq 0 -and $identite.Count -gt 0) { $RetroPackage = $identite[0].Trim() }
     Write-Host "paquet retro installe : $RetroPackage"
 
     # --- Les emulateurs du manifeste noyau : telecharges, verifies par empreinte,
     # installes sous D:\Emulation. Idempotent (.retro-version par emulateur).
-    # Meme redirection, meme raison qu au pip ; et le rapport doit arriver dans le
-    # temoin, pas seulement dans la transcription.
-    $installOutput = @(Invoke-Native { & $retroExe install --emulation-root $EmulationRoot })
+    # Same redirection, same reason as pip; and the report must reach the
+    # witness intact, in whatever script it is written (Invoke-Python).
+    $installOutput = @(Invoke-Python { & $retroExe install --emulation-root $EmulationRoot })
     $installExit = $LASTEXITCODE
     $installOutput | ForEach-Object { Write-Host $_ }
     if ($installExit -eq 0) {
