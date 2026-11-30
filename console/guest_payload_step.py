@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Mapping
 
 import desk_agent
+from retro import read_retro_marker
 
 HERE = Path(__file__).resolve().parent
 GUEST_DIR = HERE / "guest"
@@ -20,25 +21,47 @@ GUEST_DIR = HERE / "guest"
 PAYLOAD_AGENT_DIR = Path("agent")
 
 
-def payload_witnesses() -> list[Path]:
-    """The pinned installers, at their pinned names.
+def _guest_module(name: str):
+    """Import a module of guest/ that needs nothing but the standard library.
 
-    Their presence proves the CURRENT fetch_payload.py ran, not merely that
-    some payload/ tree exists: a tree staged before they were downloads, or
-    before a pin bump, does not carry these names. The desk agent is NOT a
-    witness any more - a console without desk has none - and is judged on
-    its own by agent_staged().
-
-    guest/pinned_installers.py is imported lazily and on its own: the other
-    guest/ modules import jinja2 at module scope, and this one must stay
-    importable on a target that has none (same convention as
-    guest_disk.sysfs_size).
+    Lazily and on its own: the other guest/ modules import jinja2 at module
+    scope, and this one must stay importable on a target that has none
+    (same convention as guest_disk.sysfs_size).
     """
     if str(GUEST_DIR) not in sys.path:
         sys.path.insert(0, str(GUEST_DIR))
-    import pinned_installers  # noqa: PLC0415
+    return __import__(name)
 
-    return [Path(pin.subdir) / pin.filename for pin in pinned_installers.PINNED]
+
+def payload_witnesses(retro: bool = False) -> list[Path]:
+    """The pinned artefacts, at their pinned names.
+
+    Their presence proves the CURRENT fetch_payload.py ran, not merely that
+    some payload/ tree exists: a tree staged before they were downloads, or
+    before a pin bump, does not carry these names. With retro on, the
+    pinned retro wheel joins them - payload.RETRO_BINARIES only asks for
+    "a retro-*.whl", which a wheel of the previous release satisfies. The
+    desk agent is NOT a witness - a console without desk has none - and is
+    judged on its own by agent_staged().
+    """
+    pins = _guest_module("pinned_installers")
+    chosen = list(pins.PINNED) + ([pins.RETRO_WHEEL] if retro else [])
+    return [Path(pin.subdir) / pin.filename for pin in chosen]
+
+
+def retro_wanted(answers: Mapping[str, object],
+                 marker_path: str | None = None) -> bool:
+    """Is retrogaming part of THIS build? The decision fetch and build make.
+
+    fetch_payload.py and build.py both receive --retro/--no-retro from
+    guest_steps._retro_flag() when the answer exists, and fall back to the
+    wizard's marker when it does not. The predicate must ask the same
+    question, or it judges a payload against a build that will not happen.
+    The answer's type is validated by _retro_flag() before this runs.
+    """
+    if "retro" in answers:
+        return answers["retro"] is True
+    return read_retro_marker(marker_path)
 
 
 def agent_staged(payload_dir: Path,
@@ -77,24 +100,35 @@ def agent_staged(payload_dir: Path,
 
 
 def payload_done(payload_dir: Path,
-                 published_agent: Callable[[], object] | None = None) -> bool:
-    # Shallow on purpose: fetch_payload.py is offline-first and cheap to
-    # replay, so it re-verifies what is there far better than we could.
-    #
-    # But shallow is not "anything at all". Two things are named:
-    #
-    # The pinned NVIDIA and Apollo installers, by their PINNED file
-    # names: a payload staged before they were fetched carries neither
-    # (measured on the reference host 2026-10-08), and a pin bump leaves
-    # the old version's name. Either way the step must replay, or
-    # build.py stops at "offline payload incomplete" with nothing left
-    # to fetch them.
-    #
-    # The desk agent, against what desk published at THIS moment - see
-    # agent_staged(). It used to be a file inside this package, and the
-    # witness of this predicate; it is now desk's, read where desk
-    # publishes it, so a payload carrying an older agent (or one left
-    # from before desk was removed) is not done.
+                 published_agent: Callable[[], object] | None = None,
+                 retro: bool = False) -> bool:
+    """Does the payload carry what build.py will require of it?
+
+    fetch_payload.py is offline-first and cheap to replay, so this does not
+    re-verify digests - fetch() does that far better. But it asks EXACTLY
+    the question build.py's completeness check asks, through the same
+    function (payload.missing_binaries) and the same retro decision: a
+    predicate asking less is a step reporting "done" in front of a build
+    that then refuses with "offline payload incomplete" and nothing left to
+    fetch the gap. Measured 2026-11-30 on the reference host: a payload
+    staged with retro off, the answer switched to retro on, `payload: deja
+    fait`, and build.py refused on 7zr.exe and the Python installer.
+
+    Two things are asked on top of build.py's list:
+
+    The pinned artefacts, by their PINNED file names (payload_witnesses):
+    build.py's globs accept an installer of any version, so a pin bump
+    would otherwise leave the step done on the previous version.
+
+    The desk agent, against what desk published at THIS moment - see
+    agent_staged(). It is judged there rather than through build.py's
+    AGENT_BINARIES (hence agent=False below), because "an agent.exe is
+    present" is weaker than "the agent desk publishes now is staged".
+    """
     if not agent_staged(payload_dir, published_agent):
         return False
-    return all((payload_dir / rel).is_file() for rel in payload_witnesses())
+    if not all((payload_dir / rel).is_file()
+               for rel in payload_witnesses(retro)):
+        return False
+    payload = _guest_module("payload")
+    return not payload.missing_binaries(payload_dir, retro=retro, agent=False)

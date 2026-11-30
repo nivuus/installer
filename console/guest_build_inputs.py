@@ -14,13 +14,11 @@ BUILD_INPUT_EXCLUDED. guest_steps.py re-exports all three.
 # code files are affordable to hash, several gigabytes of medium are not.
 # fetch_payload.py is in this list, and the reason is worth stating because
 # the obvious one is WRONG: it is not "covered by payload_tree() anyway".
-# guest_payload_step.payload_done() is deliberately shallow - a non-empty payload directory is
-# enough for it - so a changed downloader never re-runs, the tree never moves,
-# and its change would reach the fingerprint through nothing at all. Hashing
-# the file itself is the only signal that the downloader changed. It buys the
-# ISO rebuild, not a re-fetch: the payload on disk still has to be removed by
-# hand for new pins to be downloaded. That gap belongs to payload_done(), not
-# here, and is left named rather than papered over.
+# guest_payload_step.payload_done() replays the fetch when a PINNED name is
+# missing or build.py's list is incomplete, but a change to an unpinned
+# download (Steam, virtio-win, WinFsp) leaves the tree as it is, and that
+# change would reach the fingerprint through nothing at all. Hashing the
+# file itself is the only signal that the downloader changed.
 # The three modules fetch_payload.py was split into (2026-11-30) are listed
 # for the same reason: they hold the pins and the extraction rules it used
 # to carry, so leaving them out would let a winget bump reach the image

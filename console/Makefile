@@ -23,55 +23,48 @@ help:
 # console/ imports it; the single pydantic-dependent suite (test_webapp_models)
 # stayed in installer/Makefile with the portal.
 #
-# 23 suites run here (2026-08-29): the 8 test_console_* suites (the 8th,
-# test_console_guest_ready, guards the four-way installing/failed/ready
-# classification that makes activate's Windows build observable after it
-# hands back control), test_retro_marker_bridge and test_vm_wake_gate (the
-# wake-on-demand gate and the units that arm it), the 12 test_windows_guest_*
-# suites, and the shell suite test_handle_vm_start. All moved here from
-# scripts/tests/ so the package carries its own tests ahead of the git
-# filter-repo --path console split (see installer/Makefile's test-packages
-# comment for why that split needs this done first).
+# EVERY suite runs, and the target fails at the end naming each one that
+# failed. The suites are found by name - console/tests/test_*.py and
+# test_*.sh - never listed by hand: the hand-written list had drifted
+# (test_console_idle_cap.py was in no target at all, so nothing ever ran it),
+# and a suite no target runs is a suite that cannot fail. The helpers there
+# (*_fixture.py, fake_guest_agent.ps1) do not match the pattern; the
+# PowerShell suites have their own target below.
 #
-# test_handle_vm_start.sh is shell, not Python, so it gets its own loop below
-# rather than a `.py` entry. The old scripts/tests aggregator never ran it -
-# wiring it up IS new behaviour, and deliberate: it is the only guard on the
-# 2026-08-24 infinite-wake bug (an unreachable libvirtd read as a transitional
-# state), and reintroducing that bug was measured to leave every Python suite
-# green.
+# The loop used to stop at the first failing suite. test_console_resolve is
+# hardware-bound (the resolve hook reads the GPU's PCI IDs from the real
+# /sys/bus/pci of the machine running it) and came second, so on any machine
+# but the reference host the 40 suites after it never ran and nothing said so.
+# A failure is now recorded and the loop goes on; the exit status is still
+# non-zero on any failure, and the closing lines name every failed suite.
+#
+# test_*.sh are shell, not Python, hence a loop of their own. The old
+# scripts/tests aggregator never ran test_handle_vm_start.sh: it is the only
+# guard on the 2026-08-24 infinite-wake bug (an unreachable libvirtd read as a
+# transitional state), and reintroducing that bug was measured to leave every
+# Python suite green.
 PYTHON ?= python3
+PY_SUITES := $(sort $(wildcard $(CONSOLE_DIR)/tests/test_*.py))
+SH_SUITES := $(sort $(wildcard $(CONSOLE_DIR)/tests/test_*.sh))
 
 test:
-	@for t in test_console_hardware test_console_resolve test_console_install \
-	          test_console_host_files test_console_wake_units test_console_activate \
-	          test_console_vm_control_units \
-	          test_console_guest_steps test_console_guest_ready \
-	          test_console_guest_ready_outdated \
-	          test_console_guest_secret_path \
-	          test_console_nvme_identity test_console_desk_agent \
-	          test_console_agent_sync test_console_agent_sync_lock \
-	          test_console_agent_launcher \
-	          test_console_share_heal \
-	          test_console_smartmontools_sync test_console_smartmontools_sync_lock \
-	          test_console_guest_requirements test_console_qemu_traverse \
-	          test_vm_wake_gate \
-	          test_retro_marker_bridge \
-	          test_windows_guest_apollo test_windows_guest_autounattend \
-	          test_windows_guest_build test_windows_guest_domain \
-	          test_windows_guest_fetch_payload test_windows_guest_iso \
-	          test_windows_guest_media test_windows_guest_payload \
-	          test_windows_guest_pinned_installers \
-	          test_windows_guest_production_domain test_windows_guest_provision \
-	          test_windows_guest_retro_sync test_windows_guest_winrm_exec \
-	          test_retro_sync_bounds; do \
-	    echo "--- $$t"; \
-	    $(PYTHON) $(CONSOLE_DIR)/tests/$$t.py || exit 1; \
-	done
-	@for t in test_handle_vm_start test_vm_control test_vm_idle_shutdown test_winvm \
-	          test_vm_forward_hooks test_libvirt_hook_dispatcher; do \
-	    echo "--- $$t"; \
-	    bash $(CONSOLE_DIR)/tests/$$t.sh || exit 1; \
-	done
+	$(if $(PY_SUITES),,$(error no test_*.py under $(CONSOLE_DIR)/tests))
+	@failed=""; \
+	for f in $(PY_SUITES); do \
+	    t=$$(basename $$f .py); echo "--- $$t"; \
+	    $(PYTHON) $$f || failed="$$failed $$t"; \
+	done; \
+	for f in $(SH_SUITES); do \
+	    t=$$(basename $$f .sh); echo "--- $$t"; \
+	    bash $$f || failed="$$failed $$t"; \
+	done; \
+	total=$(words $(PY_SUITES) $(SH_SUITES)); \
+	if [ -n "$$failed" ]; then \
+	    echo "--- $$(echo $$failed | wc -w) of $$total console suites FAILED:" >&2; \
+	    for t in $$failed; do echo "    $$t" >&2; done; \
+	    exit 1; \
+	fi; \
+	echo "--- all $$total console suites passed"
 
 # guest/update-agent.ps1 is the one guest-side transaction that replaces the
 # desk agent of a provisioned guest; test_update_agent.ps1 runs the REAL
