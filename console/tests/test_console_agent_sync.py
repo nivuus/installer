@@ -14,6 +14,7 @@ import json
 import os
 import pathlib
 import re
+import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -276,6 +277,7 @@ fake_virsh.write_text("#!/bin/sh\n"
                       "case \"$1\" in\n"
                       "  domstate) echo \"$FAKE_DOMSTATE\";;\n"
                       "  domid) echo \"$FAKE_DOMID\";;\n"
+                      "  hang) sleep 5;;\n"
                       "  *) exit 1;;\n"
                       "esac\n")
 fake_virsh.chmod(0o755)
@@ -292,6 +294,44 @@ except guest.SyncError:
     pass
 os.environ["FAKE_DOMID"] = "17"
 check("virsh: domid", guest.domain_id(), "17")
+
+# --- a host command that cannot run is a named SyncError, never a traceback -----------
+# From the command line, on a host without libvirt's client: the pass reaches
+# virsh (desk is installed and published above) and must end on the journal
+# line naming it, exit 1, with nothing on stderr.
+no_tools = WORK / "no-tools"
+no_tools.mkdir()
+proc = subprocess.run([sys.executable, str(CONSOLE / "guest" / "agent_sync.py")],
+                      capture_output=True, text=True, timeout=60,
+                      env={**os.environ, "PATH": str(no_tools)})
+check("cli without virsh: exit", proc.returncode, agent_sync.NEEDS_HUMAN)
+check("cli without virsh: nothing on stderr (no traceback)", proc.stderr, "")
+check("cli without virsh: the journal line names virsh and the cause", proc.stdout,
+      "<3>agent-sync: virsh domstate Windows failed: virsh is not installed on this "
+      "host (not found on PATH)\n")
+
+
+def raised(call):
+    """What a call raised, as 'Type: message' - any exception, so that a bare
+    one reads as a failed check rather than ending the suite."""
+    try:
+        call()
+    except Exception as exc:  # noqa: BLE001 - the type IS the assertion
+        return f"{type(exc).__name__}: {exc}"
+    return None
+
+
+check("virsh hanging: named", raised(lambda: guest._run(["virsh", "hang"], timeout=0.5)),
+      "SyncError: virsh hang did not answer within 0.5 s")
+no_exec = WORK / "no-exec"
+no_exec.mkdir()
+(no_exec / "virsh").write_text("#!/bin/sh\n")
+(no_exec / "virsh").chmod(0o644)
+saved_path = os.environ["PATH"]
+os.environ["PATH"] = str(no_exec)
+check("virsh not executable: named", raised(guest.domain_state),
+      "SyncError: virsh domstate Windows failed: virsh cannot be run (Permission denied)")
+os.environ["PATH"] = saved_path
 
 os.environ.update(FAKE_EXIT="0", FAKE_OUT='{"sha256":null,"running":false,"streaming":null,"share":false}')
 check("probe through the client", guest.probe_guest(), guest.GuestView(None, False, None, False))

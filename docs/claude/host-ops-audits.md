@@ -71,7 +71,10 @@ Host-only configuration, backups next to each file (`*.bak-20261108`).
   Consequence, stated rather than hidden: the root filesystem gets **no** online check;
   only a forced `fsck` at reboot would check it (last full check: 2023-07-15).
 - **UPS quick battery test**: monthly, from the MQTT agent (`nivuus/mqtt` PR #29), with
-  `ups.test.result` in Home Assistant.
+  `ups.test.result` in Home Assistant. **Moot since the UPS was disconnected for good
+  (2026-11-11):** `/etc/nut/nut.conf` is `MODE=none`, the NUT units are disabled (the
+  `nut` packages stay installed), and the agent's UPS monitor is off (`nivuus/mqtt`
+  PR #41, merged 2026-11-30).
 - **Weekly `e4defrag /dev/sda1 /dev/sdb1` removed from root's crontab** (backup
   `/root/crontab.bak-20261108`). On the SMR sda every moved extent rewrites whole bands,
   and sda already runs near its rated workload (~41 TB/year read+written against 55 TB/year
