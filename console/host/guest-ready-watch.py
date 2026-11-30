@@ -137,7 +137,7 @@ if _HERE not in sys.path:
 
 from guest_ready_domain import (  # noqa: E402
     PORT_PROBE_TIMEOUT_S, VM_NAME, WINRM_PORT, find_guest_ip, probe_port,
-    query_domstate, query_dumpxml, query_neigh)
+    query_definition, query_domstate, query_dumpxml, query_neigh)
 from guest_ready_marker import (  # noqa: E402
     _WINRM_CLIENT_FAILURE_PREFIXES, _WINRM_UNREACHABLE_PREFIXES, AUTH_REFUSED,
     FAILURE_NAME, MARKER_PATH, PROTOCOL_ERROR, STATE_DIR_GUEST, WINRM_EXEC,
@@ -152,7 +152,8 @@ from guest_ready_package import (  # noqa: E402
 # Re-exported: the suites and the docs reach these names on this module.
 __all__ = [
     "PORT_PROBE_TIMEOUT_S", "VM_NAME", "WINRM_PORT", "find_guest_ip",
-    "probe_port", "query_domstate", "query_dumpxml", "query_neigh",
+    "probe_port", "query_definition", "query_domstate", "query_dumpxml",
+    "query_neigh",
     "_WINRM_CLIENT_FAILURE_PREFIXES", "_WINRM_UNREACHABLE_PREFIXES",
     "AUTH_REFUSED", "FAILURE_NAME", "MARKER_PATH", "PROTOCOL_ERROR",
     "STATE_DIR_GUEST", "WINRM_EXEC", "WinrmClientFailure", "marker_says_ready",
@@ -274,7 +275,10 @@ def main(*, domstate_fn=None, ip_fn=None, probe_fn=None, marker_fn=None,
     redefine_fn = redefine_fn or redefine_steady_state
     stop_fn = stop_fn or stop_self
     now_fn = now_fn or time.time
-    dumpxml_fn = dumpxml_fn or query_dumpxml
+    # The PERSISTENT definition: both media questions below are about what
+    # is defined, never about what the running instance was booted with
+    # (see guest_ready_domain.query_definition).
+    dumpxml_fn = dumpxml_fn or query_definition
     unlink_fn = unlink_fn or os.unlink
     state_path = state_path or STATE_PATH
 

@@ -41,14 +41,32 @@ def query_domstate(vm_name: str = VM_NAME, run=subprocess.run) -> str:
     return (proc.stdout or "").strip()
 
 
-def query_dumpxml(vm_name: str = VM_NAME, run=subprocess.run) -> str:
+def query_dumpxml(vm_name: str = VM_NAME, run=subprocess.run, *,
+                  inactive: bool = False) -> str:
     """The domain's XML, or "" when libvirt cannot answer - same convention
-    as query_domstate()."""
-    proc = run(["virsh", "dumpxml", vm_name], capture_output=True, text=True,
+    as query_domstate(). Live by default: the running instance's MAC and
+    bridge are what find_guest_ip() needs. `inactive` reads the persistent
+    definition instead - see query_definition()."""
+    argv = ["virsh", "dumpxml"] + (["--inactive"] if inactive else []) + [vm_name]
+    proc = run(argv, capture_output=True, text=True,
                env=dict(os.environ, LC_ALL="C", LANG="C"))
     if proc.returncode != 0:
         return ""
     return proc.stdout or ""
+
+
+def query_definition(vm_name: str = VM_NAME, run=subprocess.run) -> str:
+    """The domain's PERSISTENT definition (`virsh dumpxml --inactive`).
+
+    What the install media questions are about: which answer ISO the
+    definition about to be replaced names, and whether an installation is
+    defined at all. The live XML keeps the media the running guest was
+    started with until it powers off, so read live, a domain this watch had
+    already redefined media-less still named nivuus-unattend.iso - and on
+    2026-11-30 a re-armed tick redefined it again and unlinked the answer
+    ISO a concurrent activation had just rebuilt at that same path.
+    """
+    return query_dumpxml(vm_name, run=run, inactive=True)
 
 
 def query_neigh(bridge: str, run=subprocess.run) -> str:

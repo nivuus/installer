@@ -53,8 +53,22 @@ class DomainProbe:
                                    hw=self.hw)
 
     def defined_xml(self) -> str | None:
-        """The domain's current definition, or None when it is not defined."""
-        proc = self.virsh("dumpxml", DOMAIN_NAME)
+        """The domain's PERSISTENT definition, or None when it is not defined.
+
+        `--inactive`, never the live XML. Every question asked of this text -
+        is the answer ISO consumed, is the domain already defined, is there
+        something to wipe, does `define` need --replace - is about what
+        `virsh define` stored and the next start will boot. The live XML is
+        the RUNNING instance's, and keeps the media it was started with until
+        it powers off: guest-ready-watch.py redefines the domain media-less
+        while the freshly provisioned guest still runs from its install boot.
+        On 2026-11-30 a `nivuus update console` landed in that window; read
+        live, the steady console looked like an install domain, so `build`
+        wrote the answer ISO (product key, two passwords) back to disk and
+        `define` tried to redefine the install shape, stopped only by
+        domain.py's varstore guard.
+        """
+        proc = self.virsh("dumpxml", "--inactive", DOMAIN_NAME)
         if getattr(proc, "returncode", 1) != 0:
             return None         # unreachable libvirtd is not "already done"
         return proc.stdout or ""
