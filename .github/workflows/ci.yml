@@ -16,7 +16,11 @@ on:
 
 jobs:
   policy:
-    uses: nivuus/.github/.github/workflows/policy.yml@main
+    # THROWAWAY PROOF PR - never merge: points the policy job at the socle
+    # branch carrying the PowerShell parse gate (nivuus/.github ci/powershell-syntax).
+    uses: nivuus/.github/.github/workflows/policy.yml@ci/powershell-syntax
+    with:
+      socle-ref: ci/powershell-syntax
   security:
     uses: nivuus/.github/.github/workflows/security.yml@main
   python:
