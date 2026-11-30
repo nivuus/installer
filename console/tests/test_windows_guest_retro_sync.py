@@ -1045,30 +1045,34 @@ check("... et le contenu voyage en base64, jamais en clair",
 check("l adresse demandee est celle transmise a winrm_exec",
       _journal[-1][2], "10.0.0.1")
 
-# Le temoin voyage DANS la ligne de commande : pywinrm encode le script en
-# UTF-16LE puis en base64 et le passe a « powershell -encodedcommand ».
-# Windows refuse au-dela de 32767 caracteres, et c est l ecriture du temoin —
-# celle qui doit survivre a l incident — qui echouerait la premiere.
+# The witness used to ride the guest's command line (pywinrm's run_ps,
+# through cmd.exe's 8191 characters - not the 32767 this block once
+# asserted), and production lost it on 2026-12-01 with "The command line is
+# too long." Every witness, the production one and the largest cap_report
+# allows, now goes through the REAL winrm_exec.py against a fake pywinrm.
+import winrm_exec  # noqa: E402
+import winrm_fake  # noqa: E402
+
 _bloc_header = _status_code[_status_code.find("$RetroStatusHeader = @("):]
 _bloc_header = _bloc_header[:_bloc_header.find("\n)")]
 _header_reel = re.findall(r"'((?:[^']|'')*)'", _bloc_header)
 check("l en-tete reel du temoin a bien ete retrouve", len(_header_reel) > 10, True)
-_pire = retro_sync.format_witness(
-    _header_reel, "2026-08-26T12:00:00.0000000+02:00", "partial",
-    retro_sync.EMULATION_ROOT,
-    retro_sync.cap_report("\n".join("x" * 120 for _ in range(500))),
-    package=_VERSION_HOTE)
-_journal.clear()
-_vrai.write_text(retro_sync.STATUS_FILE, _pire)
-_ligne = "powershell -encodedcommand " + base64.b64encode(
-    _journal[-1][1].encode("utf-16-le")).decode("ascii")
-check("le plus gros temoin possible tient dans une ligne de commande Windows",
-      len(_ligne) < 32767, True)
-# Un plafond seul se satisferait d une marge de trois caracteres : l en-tete du
-# contrat peut grossir cote invite sans que ce fichier-ci change, donc on exige
-# de la place devant.
-check("... avec de la marge pour un contrat qui s allongerait cote invite",
-      32767 - len(_ligne) >= 8000, True)
+_rapport_prod = "\n".join(f"  \u00b7 emulateur{i} : \u00e0 jour" for i in range(12))
+with tempfile.TemporaryDirectory() as _d:
+    _pass = pathlib.Path(_d) / "pass"
+    _pass.write_text("x\n")
+    for _quoi, _rapport in (("the production witness", _rapport_prod),
+                            ("the largest witness", "\n".join("\u00e9" * 120 for _ in range(500)))):
+        _journal.clear()
+        _vrai.write_text(retro_sync.STATUS_FILE, retro_sync.format_witness(
+            _header_reel, "2026-08-26T12:00:00.0000000+02:00", "partial",
+            retro_sync.EMULATION_ROOT, retro_sync.cap_report(_rapport),
+            package=_VERSION_HOTE))
+        _rec, _rc, _err = winrm_fake.run_main(
+            winrm_exec, ["winrm_exec.py", _journal[-1][0], _journal[-1][1]], _pass)
+        check(f"{_quoi}: every guest command line fits cmd.exe "
+              f"({max(map(len, _rec.command_lines))} characters)",
+              all(len(c) <= winrm_fake.CMD_LINE_MAX for c in _rec.command_lines), True)
 
 
 def _reponse(rc, out):

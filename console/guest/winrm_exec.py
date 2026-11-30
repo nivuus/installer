@@ -36,6 +36,27 @@ This is not cosmetic: this repository writes its guest-side comments in
 French, so a measurement that reads them back sees garbage, and may "fix" a
 file that was never broken.
 
+THE SCRIPT NEVER RIDES THE COMMAND LINE (2026-12-01). pywinrm's run_ps sends
+`powershell -encodedcommand <base64 of the UTF-16LE script>` through cmd.exe,
+whose line stops at 8191 characters (Microsoft, "Command prompt (Cmd.exe)
+command-line string limitation"): about 3 KB of script, so the witness
+retro_sync.py writes with an 11-line report already failed with "The command
+line is too long." The ps mode therefore runs a FIXED bootstrap
+(BOOTSTRAP_PS) and feeds the script on the command's stdin, through the WinRM
+Send operation - the way Ansible's winrm connection plugin feeds its exec
+wrapper. The script travels as base64 of its UTF-8 bytes, so no console code
+page touches it, in chunks of STDIN_CHUNK bytes, well under the WinRM
+envelope (MaxEnvelopeSizekb, 500 KB by default).
+
+The exit status keeps the -Command rule: a script that does not call `exit`
+ends with 0 when its LAST statement succeeded and 1 when it failed. The
+script runs dot-sourced inside the bootstrap, where that rule would see the
+dot-sourcing instead, so EXIT_STATUS_TRAILER restates it after the script.
+Measured against run_ps on the guest on 2026-12-01: same exit code and
+stdout for exit N, throw, a failing cmdlet, a failing .NET call, a native
+command's exit code, a failure followed by a success, an empty script and a
+multi-line script block.
+
 FAILURES OF THE CLIENT ITSELF are told apart, by a fixed English stderr
 prefix and an exit code, so a consumer never reads a wrong password as a
 network problem:
@@ -54,6 +75,7 @@ Env:   GUEST_IP (default 192.168.3.2), GUEST_USER (default Administrator),
        GUEST_PASS_FILE (default: the file activate's `secrets` step writes,
        console/guest_secrets.py's ADMIN_PASSWORD_FILE)
 """
+import base64
 import os
 import sys
 
@@ -83,6 +105,47 @@ EXIT_UNREACHABLE = 69
 EXIT_PROTOCOL = 76
 EXIT_AUTH = 77
 
+# winrm_exec's own preamble: see ENCODING in the docstring.
+PS_PREAMBLE = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
+# The only thing the ps mode puts on the guest's command line, whatever the
+# script: it reads the script from stdin and runs it in its own scope.
+BOOTSTRAP_PS = (
+    PS_PREAMBLE + ". ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString("
+    "[Convert]::FromBase64String([Console]::In.ReadToEnd()))))")
+# On its own line, so that a script ending in a comment cannot swallow it.
+EXIT_STATUS_TRAILER = "\nif (-not $?) { exit 1 }"
+STDIN_CHUNK = 64 * 1024
+
+
+def run_ps(session, script: str):
+    """Run `script` in the guest's PowerShell; its length is not bounded by
+    any command line. See THE SCRIPT NEVER RIDES THE COMMAND LINE above."""
+    protocol = session.protocol
+    encoded = base64.b64encode(BOOTSTRAP_PS.encode("utf-16-le")).decode("ascii")
+    payload = base64.b64encode((script + EXIT_STATUS_TRAILER).encode("utf-8"))
+    chunks = [payload[i:i + STDIN_CHUNK]
+              for i in range(0, len(payload), STDIN_CHUNK)]
+    shell_id = protocol.open_shell()
+    try:
+        # console_mode_stdin=False: stdin is a pipe the bootstrap reads to
+        # its end, not a console.
+        command_id = protocol.run_command(
+            shell_id, f"powershell -encodedcommand {encoded}",
+            console_mode_stdin=False)
+        for i, chunk in enumerate(chunks):
+            protocol.send_command_input(shell_id, command_id, chunk,
+                                        end=i == len(chunks) - 1)
+        std_out, std_err, status_code = protocol.get_command_output(
+            shell_id, command_id)
+        protocol.cleanup_command(shell_id, command_id)
+    finally:
+        protocol.close_shell(shell_id)
+    result = winrm.Response((std_out, std_err, status_code))
+    if result.std_err:
+        # What Session.run_ps does: PowerShell writes its errors as CLIXML.
+        result.std_err = session._clean_error_msg(result.std_err)
+    return result
+
 
 def main() -> int:
     if len(sys.argv) < 3 or sys.argv[1] not in ("cmd", "ps"):
@@ -107,9 +170,7 @@ def main() -> int:
         if sys.argv[1] == "cmd":
             result = session.run_cmd("chcp 65001 >nul & " + command)
         else:
-            result = session.run_ps(
-                "[Console]::OutputEncoding = [Text.Encoding]::UTF8; " + command
-            )
+            result = run_ps(session, command)
     # Order matters: AuthenticationError is a WinRMError, and requests'
     # ConnectTimeout is both a ConnectionError and a Timeout. Anything else is
     # a bug of this tool and is left to raise, with its traceback.

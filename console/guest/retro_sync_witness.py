@@ -24,12 +24,11 @@ STATUS_MANIFEST_UNREADABLE = "manifest-unreadable"
 # il porte le rapport, pas un journal. Au-delà, la queue est ce qui compte (le
 # rapport d'installation nomme ses échecs à la fin).
 #
-# LA BORNE EN CARACTÈRES N'EST PAS COSMÉTIQUE. Le témoin voyage vers l'invité
-# DANS une ligne de commande : pywinrm encode le script PowerShell en UTF-16LE
-# puis en base64, et le passe à `powershell -encodedcommand`. Windows refuse
-# une ligne de commande de plus de 32767 caractères, et l'encodage multiplie la
-# taille par ~2,7. Un rapport bavard ferait donc échouer l'écriture du témoin —
-# c'est-à-dire précisément l'écriture qui doit survivre à l'incident.
+# The bound is for that reader only. The witness no longer rides a command
+# line: until 2026-12-01 it did (pywinrm's run_ps, through cmd.exe's
+# 8191-character line, not the 32767 this comment used to cite), and an
+# 11-line report was already enough to lose the write that must survive the
+# incident. winrm_exec.py now feeds every PowerShell script on stdin.
 MAX_REPORT_LINES = 200
 MAX_REPORT_CHARS = 4000
 

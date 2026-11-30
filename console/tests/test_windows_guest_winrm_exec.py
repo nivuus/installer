@@ -49,51 +49,14 @@ def check_in(label, needle, haystack):
         failures.append(f"{label}: {needle!r} absent de {haystack!r}")
 
 
-class FakeResult:
-    def __init__(self):
-        self.std_out = b""
-        self.std_err = b""
-        self.status_code = 0
-
-
-class FakeSession:
-    """Records the command instead of running it. Captured by the module."""
-
-    envoye = {}
-
-    def __init__(self, url, auth, transport, server_cert_validation):
-        FakeSession.envoye["url"] = url
-        FakeSession.envoye["transport"] = transport
-
-    def run_ps(self, command):
-        FakeSession.envoye["ps"] = command
-        return FakeResult()
-
-    def run_cmd(self, command):
-        FakeSession.envoye["cmd"] = command
-        return FakeResult()
-
-
-class FakeWinrm:
-    Session = FakeSession
+sys.path.insert(0, str(REPO / "console" / "tests"))
+import winrm_fake  # noqa: E402
 
 
 def lancer(argv, tmp_pass):
-    """Runs main() with a fake winrm module and a password file that exists."""
-    FakeSession.envoye = {}
-    vrai = winrm_exec.winrm
-    vrai_argv = sys.argv
-    vrai_pass = winrm_exec.PASS_FILE
-    winrm_exec.winrm = FakeWinrm
-    winrm_exec.PASS_FILE = str(tmp_pass)
-    sys.argv = argv
-    try:
-        winrm_exec.main()
-    finally:
-        winrm_exec.winrm = vrai
-        sys.argv = vrai_argv
-        winrm_exec.PASS_FILE = vrai_pass
-    return FakeSession.envoye
+    """Runs main() against the fake pywinrm; what reached the guest."""
+    rec, _, _ = winrm_fake.run_main(winrm_exec, argv, tmp_pass)
+    return rec
 
 
 import tempfile  # noqa: E402
@@ -103,46 +66,54 @@ with tempfile.TemporaryDirectory() as d:
     tmp_pass.write_text("motdepasse\n")
 
     # --- Le preambule d'encodage, la moitie transport -----------------------
-    envoye = lancer(["winrm_exec.py", "ps", "hostname"], tmp_pass)
-    check_in(
-        "la commande ps force la sortie en UTF-8",
-        "[Console]::OutputEncoding = [Text.Encoding]::UTF8",
-        envoye.get("ps", ""),
-    )
-    check_in("la commande demandee suit le preambule", "hostname", envoye.get("ps", ""))
-
+    rec = lancer(["winrm_exec.py", "ps", "hostname"], tmp_pass)
+    ps = winrm_exec.BOOTSTRAP_PS
+    check_in("la commande ps force la sortie en UTF-8",
+             "[Console]::OutputEncoding = [Text.Encoding]::UTF8", ps)
     # Le preambule precede la commande : pose apres, il ne servirait a rien,
     # la sortie etant deja encodee quand il s'executerait.
-    ps = envoye.get("ps", "")
-    if "OutputEncoding" in ps and "hostname" in ps:
-        check(
-            "le preambule vient AVANT la commande",
-            ps.index("OutputEncoding") < ps.index("hostname"),
-            True,
-        )
-    else:
-        failures.append("le preambule vient AVANT la commande: preambule absent")
+    check("the preamble comes BEFORE the script read from stdin",
+          ps.index("OutputEncoding") < ps.index("[Console]::In"), True)
+    check_in("the requested command travels on stdin", "hostname", rec.stdin_text())
 
     # --- Les arguments multiples restent joints -----------------------------
-    envoye = lancer(["winrm_exec.py", "ps", "Get-Item", "C:\\nivuus"], tmp_pass)
-    check_in(
-        "les arguments multiples sont joints",
-        "Get-Item C:\\nivuus",
-        envoye.get("ps", ""),
-    )
+    rec = lancer(["winrm_exec.py", "ps", "Get-Item", "C:\\nivuus"], tmp_pass)
+    check_in("les arguments multiples sont joints", "Get-Item C:\\nivuus",
+             rec.stdin_text())
 
     # --- cmd : chcp, parce que [Console] n'existe pas la-bas ----------------
-    envoye = lancer(["winrm_exec.py", "cmd", "hostname"], tmp_pass)
+    rec = lancer(["winrm_exec.py", "cmd", "hostname"], tmp_pass)
     check_in("la commande cmd bascule en page de code 65001",
-             "chcp 65001", envoye.get("cmd", ""))
-    check_in("la commande demandee suit chcp", "hostname", envoye.get("cmd", ""))
-
-    # --- Ce que le preambule ne doit PAS changer ----------------------------
-    check("le transport reste ntlm", envoye.get("transport"), "ntlm")
+             "chcp 65001", rec.command_lines[0])
+    check_in("la commande demandee suit chcp", "hostname", rec.command_lines[0])
 
     # --- La moitie LECTURE est dite au caller, pas silencieuse --------------
     doc = winrm_exec.__doc__ or ""
     check_in("le docstring avertit du piege Get-Content", "-Encoding UTF8", doc)
+
+    # --- No PowerShell script rides the guest's command line --------------- #
+    # Production, 2026-12-01: retro_sync.py's witness (28-line header plus an
+    # 11-line report, ~2.4 KB) failed with "The command line is too long."
+    # because run_ps put the whole script on cmd.exe's 8191-character line.
+    # A script ten times larger, non-ASCII included, must reach the guest
+    # intact while every command line stays the same fixed bootstrap.
+    big = "[Console]::Out.Write('" + "\u00e9t\u00e9 \u2713 " * 3000 + "')"
+    rec = lancer(["winrm_exec.py", "ps", big], tmp_pass)
+    check("a large script: one command line only", len(rec.command_lines), 1)
+    check("a large script: the command line fits cmd.exe",
+          all(len(c) <= winrm_fake.CMD_LINE_MAX for c in rec.command_lines), True)
+    check("a large script: the command line does not grow with it",
+          rec.command_lines == lancer(["winrm_exec.py", "ps", "x"], tmp_pass).command_lines,
+          True)
+    check("a large script: stdin carries it byte for byte, then the exit rule",
+          rec.stdin_text(), big + winrm_exec.EXIT_STATUS_TRAILER)
+    check("a large script: sent in bounded chunks",
+          all(len(c) <= winrm_exec.STDIN_CHUNK for c, _ in rec.stdin), True)
+    check("a large script: stdin is closed on the last chunk, and only there",
+          [end for _, end in rec.stdin], [False] * (len(rec.stdin) - 1) + [True])
+    check("a large script: the shell is closed", rec.closed_shells, 1)
+    check("the exit rule sits on its own line (a trailing comment cannot eat it)",
+          winrm_exec.EXIT_STATUS_TRAILER.startswith("\n"), True)
 
 
 # --- Client-side failures are classified, never all "cannot reach" -------- #
@@ -159,9 +130,13 @@ from winrm import exceptions as winrm_errors  # noqa: E402
 def lancer_echec(exc, tmp_pass):
     """Runs main() with a session whose call raises `exc`; (rc, stderr)."""
 
-    class RaisingSession(FakeSession):
-        def run_ps(self, command):
+    class RaisingProtocol:
+        def open_shell(self):
             raise exc
+
+    class RaisingSession:
+        def __init__(self, url, auth, transport, server_cert_validation):
+            self.protocol = RaisingProtocol()
 
     class RaisingWinrm:
         Session = RaisingSession

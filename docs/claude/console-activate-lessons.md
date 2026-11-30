@@ -282,3 +282,33 @@ fact nor the size one, and `plan_steps()` refuses at `guest_disk.disk_bytes()` b
 step (measured on the reference host 2026-10-08: `cannot read the size of
 /dev/nvme1n1`). Replaying `activate` on such a host needs those two facts
 recorded first; the engine has no command to do that yet.
+
+**A REDEFINED DOMAIN IS NOT A RESTARTED ONE: every media question reads the
+PERSISTENT definition (incident 2026-11-30 ~22:51).** `guest-ready-watch.py`
+read PROVISION.done B5, redefined the domain media-less and deleted the answer
+ISO, but the guest kept running from its install boot, so `virsh dumpxml
+Windows` (the LIVE XML) still named `windows-source.iso` and
+`nivuus-unattend.iso` (qemu even kept the deleted ISO open) while `dumpxml
+--inactive` named neither. A `nivuus update console` (1.25.11 → 1.25.19) landed
+in that window. `DomainProbe.defined_xml()` read the live XML, so the steady
+console looked like an install domain: `build` wrote the answer ISO (product key,
+two passwords) back to disk, `medium` built the overlay, and `define` replayed
+`domain.py define --windows-iso … --unattend-iso … --replace`, refused only by
+`guard_fresh_varstore()` (the varstore exists) — and the operator saw only
+"domain.py exited with status 1". The rollback to 1.25.11 replayed the same
+predicates; the guest-ready timer, re-armed by the failed activate, also read
+the live XML, redefined again and unlinked the ISO the rollback had just built,
+hence "could not hand nivuus-unattend.iso to the qemu user: No such file". **No
+predicate changed in 1.25.19**: the trigger was host state, the window lasting
+from the media-less redefinition until the guest's first power cycle. Fixes:
+`defined_xml()` reads `dumpxml --inactive`; the watch's media questions read
+`guest_ready_domain.query_definition()` (find_guest_ip stays live: the running
+MAC); `build_done()` asks `answer_iso_consumed()` FIRST, so a steady console never
+gets an answer ISO, even over a stale leftover; `default_runner` captures the
+child's stderr (to a file), passes it through and folds its tail into the refusal,
+since the engine keeps only the hook's last stderr line. Suite:
+`test_console_steady_guest.py`, built on that day's domain XML (sanitised) with a
+fake virsh that answers live and `--inactive` differently — a fake keyed on the
+subcommand passes whichever one the code reads. Named residuals: an unreachable
+libvirtd with the ISO absent still reads "build" (define then fails anyway); the
+watch re-runs `define --replace --keyed-varstore` on every re-armed READY tick.
