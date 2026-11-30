@@ -95,7 +95,7 @@ def domain_matches_disk(xml: str, disk: str, *,
     still wiring up the OLD disk to the guest.
 
     `pci_address_of` defaults to console.hardware.pci_address_for_device (a
-    pure /sys/block read, imported lazily - see guest_steps._sysfs_size for
+    pure /sys/block read, imported lazily - see guest_disk.sysfs_size for
     the same convention and the same reason). ANY resolution failure - an
     unrecognised device path, a symlink sysfs cannot walk - reads as "no
     match", never as "cannot tell so assume yes": the module's own WHEN IN
@@ -155,7 +155,7 @@ def disk_pci_identity(disk: str, *,
 
 def _disk_pci_address(disk: str) -> str | None:
     """console.hardware.pci_address_for_device, imported only when needed -
-    same lazy-import convention as guest_steps._sysfs_size (pure /sys/block read,
+    same lazy-import convention as guest_disk.sysfs_size (pure /sys/block read,
     no subprocess, no dependency this module cannot promise a target has)."""
     sys.path.insert(0, str(HERE))
     from hardware import pci_address_for_device  # noqa: PLC0415
@@ -185,7 +185,7 @@ def dedicated_nvme_identity(disk: str, hw: Mapping[str, object] | None, *,
 
     Still None when neither source knows - the caller decides what "cannot
     tell" means for its own question (see domain_matches_disk and
-    guest_steps.refuse_implicit_wipe, which read it in opposite directions).
+    guest_wipe_guard.refuse_implicit_wipe, which read it in opposite directions).
     """
     live = disk_pci_identity(disk, pci_address_of=pci_address_of)
     return live if live is not None else recorded_identity(disk, hw)

@@ -3,7 +3,7 @@ descriptor claiming `blocks` logical blocks of 2048 bytes, then the volume.
 
 Never the real ~4.8 GB medium - a few sectors are enough for what the hooks
 read: the descriptor's identifier, its volume space size and its logical
-block size (guest_steps.iso_volume_size), nothing past that.
+block size (iso_volume.iso_volume_size), nothing past that.
 """
 from __future__ import annotations
 

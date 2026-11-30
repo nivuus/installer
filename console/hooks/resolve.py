@@ -108,7 +108,7 @@ def dedicated_nvme_size_bytes(nvme: dict, wanted: str) -> int | None:
     target's kernel command line takes vfio-pci ownership of the device from
     boot onward: measured on this very host, `lspci -nnk -d ::0108` shows the
     dedicated NVMe bound to vfio-pci while `ls /sys/block` lists only the
-    host's own disk. See guest_steps.py::_disk_bytes for the consuming side.
+    host's own disk. See guest_disk.py::disk_bytes for the consuming side.
 
     `wanted` is the raw /dev/... answer when the operator named a disk - the
     live-ISO path this package favours (see hardware.select_passthrough_nvme
@@ -267,7 +267,7 @@ def main() -> int:
         # persists it in etc/nivuus/packages.json, activate gets it back
         # inside its `hw`. snake_case, like the rest of a hw snapshot
         # (memory_mib, total_cpus, ...), because that is where it lands:
-        # guest_steps.plan_steps() reads it there, see _disk_bytes().
+        # guest_steps.plan_steps() reads it there, see guest_disk.disk_bytes().
         facts["dedicated_nvme_size_bytes"] = nvme_size_bytes
     emit({"event": "facts", "facts": facts})
     emit({"event": "done"})

@@ -144,7 +144,7 @@ flag is guest-ready-watch.py's own escape hatch, never this step's), which
 hit `domain.py`'s varstore guard *forever* — the varstore the earlier
 media-carrying `define` created already exists — and refused with a remedy,
 `virsh undefine Windows --nvram`, that would have **reinstalled Windows
-over a console that already works.** `guest_steps.domain_defined()` now
+over a console that already works.** `guest_domain_step.DomainProbe.domain_defined()` now
 checks what actually identifies the domain: the passthrough disk's own PCI
 address, read from the `<hostdev>`'s `<source>` element, never the ISO
 paths alone (which are fixed regardless of which `dedicated_nvme` was
@@ -243,7 +243,7 @@ This package carries no copy of it (the 20 MB binary once tracked under
 `guest/payload/agent/` is gone, and so is the sha256 pinned in
 `fetch_payload.py`). `console/desk_agent.py` is the single place that names
 the location and reads the manifest; `guest/fetch_payload.py`,
-`guest/build.py` and the `payload` predicate of `guest_steps.py` all go
+`guest/build.py` and the `payload` predicate (`guest_payload_step.py`) all go
 through it, **at the moment a payload is staged**:
 
 | State on the host | What happens |

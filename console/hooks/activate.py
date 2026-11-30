@@ -305,7 +305,7 @@ def run_steps(step_list, emit_fn=emit) -> None:
         # allowed to RAISE (it reasserts qemu ownership on the "already
         # current" branch, because returning False there would trigger a
         # multi-minute rebuild that cannot fix an ownership problem - see
-        # guest_steps.build_done). An exception escaping from here reaches
+        # guest_build_step.ImageBuild.build_done). An exception escaping from here reaches
         # main(), which only knows ActivationFailure, so the operator would
         # get a Python traceback instead of the single classified line this
         # hook exists to produce.

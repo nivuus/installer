@@ -124,7 +124,7 @@ The detail below was moved out of this file to keep it small. It is NOT imported
 
 - [docs/claude/installer-console-package.md](docs/claude/installer-console-package.md) - read when touching `console/` (manifest, hooks `install.py`/`activate.py`, AppArmor hook placement, `dedicated_nvme` selection, activate phase 2d, guest-ready timer, named residuals).
 - [docs/claude/console-guest-provisioning.md](docs/claude/console-guest-provisioning.md) - read when touching Windows guest provisioning stages 30/33/34 (Gaming Services, Xbox stack, explorer shell, `Run\Steam`) or `PROVISION_VERSION`.
-- [docs/claude/console-activate-lessons.md](docs/claude/console-activate-lessons.md) - read when touching `guest_steps.py`, `guest-ready-watch.py`, `domain.py`, or the wipe/disk-mode guards; lessons on test doubles and guards.
+- [docs/claude/console-activate-lessons.md](docs/claude/console-activate-lessons.md) - read when touching `guest_steps.py` or the `guest_*_step.py` / `guest_wipe_guard.py` modules it is split into, `guest-ready-watch.py`, `domain.py`, or the wipe/disk-mode guards; lessons on test doubles and guards.
 - [docs/claude/package-engine.md](docs/claude/package-engine.md) - read when touching `installer/packages/` (resolve/install/activate contract, facts, activation stamp, kernel-parameter validation, wizard gap, suite counts).
 
 ### Commands and host tooling

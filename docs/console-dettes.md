@@ -1088,6 +1088,15 @@ portent chacun en commentaire la panne réelle qu'ils empêchent. Les séparer d
 étapes qu'ils gardent perdrait exactement le couplage que le fichier rend
 lisible.
 
+**Payé pour `guest_steps.py` le 2026-11-30** (1 611 lignes, marqueur
+`allow-long-file` retiré) : découpé par famille d'étapes, et non en séparant
+prédicats et exécutions — chaque prédicat reste dans le même module que le
+`run()` qu'il garde, avec son commentaire. `guest_steps.py` garde
+`plan_steps()` et réexporte tous les noms importés ailleurs. Carte des modules :
+`docs/claude/installer-console-package.md`, puce « Where the guest-build code
+lives ». Restent dus : `retro_sync.py`, `hardware.py`, `fetch_payload.py`,
+`guest-ready-watch.py`.
+
 ---
 
 ## CI-2 — `ruff format --check` reformaterait 76 fichiers sur 77

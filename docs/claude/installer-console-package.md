@@ -106,7 +106,8 @@ things about it are easy to break:
   two more units (`nivuus-guest-ready.service`+`.timer`, eight total) and a
   new script, `guest-ready-watch.py`; `activate` arms four of the eight
   (adding the guest-readiness timer to the three above), then runs
-  `console/guest_steps.py`'s five ordered steps — write the three 0600
+  `console/guest_steps.py`'s five ordered steps (six since the `qemu` step;
+  see "Where the guest-build code lives" below) — write the three 0600
   secrets, fetch the offline payload, build the unattended ISO, `domain.py
   define` with **both** install media (the official Windows medium, which
   boots, plus the just-built answer ISO, which does not), and one `virsh
@@ -195,7 +196,7 @@ things about it are easy to break:
   `nivuus-unattend.iso` (product key, two passwords, owned by the qemu user)
   right after the media-less redefinition succeeds — its path is read from
   the domain's own XML before redefining, a failed deletion is remembered in
-  the state file and keeps the timer running — and `guest_steps.build_done()`
+  the state file and keeps the timer running — and `guest_build_step.ImageBuild.build_done()`
   reads "no ISO + media-less domain on the right disk" as done, so nothing
   rebuilds it. `PROVISION_VERSION` was left at `B4`: the stage list did not
   move and a guest provisioned with an agent is identical.
@@ -275,3 +276,21 @@ things about it are easy to break:
   installer on the Console share for a guest provisioned earlier. A confirmed
   pin is recorded in `/var/lib/nivuus/guest-smartmontools.json`, after which a
   pass touches nothing; a failed install is retried at the next domain id.
+
+* **Where the guest-build code lives (split 2026-11-30, closes CI-1 for
+  `guest_steps.py`).** `console/guest_steps.py` keeps `plan_steps()`, which
+  validates the answers and wires the six steps, and re-exports every name
+  the hooks and suites import from it. The rest lives in flat modules under
+  `console/` (never under `guest/`, whose `.py` files the fingerprint must
+  classify). Each step family keeps its predicate next to its `run()`:
+  `guest_step.py` (`Step`, `GuestBuildError`, `DOMAIN_NAME`, runner, virsh),
+  `guest_disk.py` (disk size, GAMES partition), `windows_medium.py` +
+  `iso_volume.py` (the medium's on-target copy and its ISO 9660 completeness),
+  `guest_fingerprint.py` (fingerprint, stamp, input digests),
+  `guest_secret_step.py`, `guest_payload_step.py`, `guest_build_step.py`
+  (`ImageBuild`), `qemu_access.py` (qemu's owner and the two grants),
+  `guest_wipe_guard.py` (disk modes, `refuse_implicit_wipe()`), and
+  `guest_domain_step.py` (`DomainProbe`: `define`, `start`, boot keys).
+  **A new module under `console/guest/` is classified in
+  `console/guest_build_inputs.py`**: `BUILD_INPUT_FILES` if it shapes the
+  image, `BUILD_INPUT_EXCLUDED` with its reason if not.
