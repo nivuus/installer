@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import datetime
 import hashlib
-import json
 import os
 import sys
 import tempfile
@@ -38,7 +37,9 @@ import payload  # noqa: E402
 import unattend_iso  # noqa: E402
 import agent_identity  # noqa: E402
 import desk_agent  # noqa: E402
-from retro import retro_state_path  # noqa: E402
+# read_retro_marker is re-exported: fetch_payload.py and the suites reach it
+# here, where it lived until the `payload` step needed it without jinja2.
+from retro import read_retro_marker, retro_state_path  # noqa: E402,F401
 from guest_secrets import secret_path  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -118,32 +119,6 @@ def parse_args(argv=None):
              f"wizard recorded on this host ({DEFAULT_RETRO_MARKER}), or "
              "off if that file is absent")
     return ap.parse_args(argv)
-
-
-def read_retro_marker(path: str = DEFAULT_RETRO_MARKER) -> bool:
-    """Return what the install wizard recorded for retro on this host.
-
-    Written by install-engine/steps/features.py only when "retro" was
-    checked - absent otherwise. Only an explicit JSON `true` for "enabled"
-    counts as "on"; every other shape resolves to "off", never by
-    accident: a missing file, an unreadable one, a document that parses
-    but is not a JSON object (`null`, a list, a bare string - all valid
-    JSON, none of them something .get() can be called on), a missing
-    "enabled" key, and a truthy-but-not-boolean value for it (the string
-    "false", the integer 1) all mean the same thing here: no evidence the
-    owner explicitly asked for retro. `is True`, not `bool(...)`, is what
-    makes that last case refuse a coercion instead of accepting it.
-    """
-    marker = Path(path)
-    if not marker.is_file():
-        return False
-    try:
-        data = json.loads(marker.read_text())
-    except (OSError, json.JSONDecodeError):
-        return False
-    if not isinstance(data, dict):
-        return False
-    return data.get("enabled") is True
 
 
 def resolve_retro(cli_value: bool | None,

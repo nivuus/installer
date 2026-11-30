@@ -157,14 +157,12 @@ things about it are easy to break:
   through as PCI, and never through Setup's own first reboot; (3) a `windows_iso` answer given as a URL is never
   fetched — `media_identity()` only `stat()`s a local path, the wizard's own
   label still says otherwise, and downloading 5 GB with resume/integrity
-  was deliberately left out of scope; (4) the `payload` step's
-  `already_done()` is shallow — an interrupted fetch still counts as done,
-  and it is the `build` step re-running against it that repairs the gap;
-  (5) `retro: true` cannot succeed on a target even though the wizard
-  offers it — `fetch_payload.py`'s `RETRO_SRC` default resolves to
-  `/opt/retro` once this package is copied to `/opt/nivuus-packages/console/`,
-  and nothing creates that directory there, so `build_retro_wheels()`
-  refuses by name the moment `payload` runs with retro on; (6) the WinRM
+  was deliberately left out of scope; (4) CLOSED 2026-11-30 — the `payload` step's
+  `already_done()` now asks `build.py`'s own completeness question
+  (`payload.missing_binaries`, same retro decision) plus the pinned names;
+  (5) CLOSED 2026-11-30 — the retro wheel is the nivuus/retro release
+  pinned in `pinned_installers.RETRO_WHEEL`, no longer a `/opt/retro`
+  checkout nothing installs; (6) the WinRM
   password-file path `guest-ready-watch.py` passes to `winrm_exec.py`
   (`GUEST_PASS_FILE`) is deduced from reading `guest_steps.py`'s own
   `secrets` step side by side with it, never measured against a real guest
@@ -288,7 +286,11 @@ things about it are easy to break:
   `iso_volume.py` (the medium's on-target copy and its ISO 9660 completeness),
   `guest_fingerprint.py` (fingerprint, stamp, input digests),
   `guest_secret_step.py`, `guest_payload_step.py`, `guest_build_step.py`
-  (`ImageBuild`), `qemu_access.py` (qemu's owner and the two grants),
+  (`ImageBuild`), `qemu_access.py` (qemu's owner and the three grants:
+  media chowned, workdir `o+x`, and a traverse-only `u:<qemu uid>:x` ACL on
+  any workdir ancestor that blocks qemu — `/var/lib/nivuus` is created
+  first-come by several components under root's umask 027 and was 0750 on
+  2026-11-30, so qemu could not open `windows-source.iso`; needs `acl`),
   `guest_wipe_guard.py` (disk modes, `refuse_implicit_wipe()`), and
   `guest_domain_step.py` (`DomainProbe`: `define`, `start` - no keystroke),
   `el_torito.py` + `boot_medium.py` (the `medium` step's no-prompt overlay),

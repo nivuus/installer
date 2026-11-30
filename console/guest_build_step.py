@@ -14,7 +14,8 @@ from guest_fingerprint import (build_fingerprint, build_is_current,
                                build_stamp_path, package_inputs, payload_tree,
                                write_build_stamp)
 from guest_step import GuestBuildError
-from qemu_access import grant_qemu_access, grant_qemu_traverse
+from qemu_access import (grant_qemu_access, grant_qemu_ancestor_traverse,
+                         grant_qemu_traverse)
 from windows_medium import media_identity
 
 
@@ -36,6 +37,7 @@ class ImageBuild:
     refuse_implicit_wipe: Callable[[], None]
     answer_iso_consumed: Callable[[], bool]
     build_inputs: Mapping[str, str] | None = None
+    grant_ancestors: Callable[[Path, int], None] = grant_qemu_ancestor_traverse
     inputs_cache: dict[str, Mapping[str, str]] = field(default_factory=dict)
 
     @property
@@ -87,16 +89,21 @@ class ImageBuild:
     # 2026-08-28 field measurement hit "Permission denied" on each of them
     # in turn, one manual chown apiece.
     #
-    # Two different grants, on purpose, because the two needs differ. The
-    # FILES change owner (qemu opens them; the mode stays 0600, they carry
-    # the product key and two passwords). The DIRECTORY only gains `o+x`:
-    # qemu has to walk through it, not own it - owning it would let a
-    # compromised qemu rename `secrets/` aside and substitute its own. See
-    # qemu_access.grant_qemu_traverse.
+    # Three grants, on purpose, because the needs differ. The FILES change
+    # owner (qemu opens them; the mode stays 0600, they carry the product
+    # key and two passwords). The WORKDIR only gains `o+x`: qemu has to walk
+    # through it, not own it - owning it would let a compromised qemu rename
+    # `secrets/` aside and substitute its own. See
+    # qemu_access.grant_qemu_traverse. Its ANCESTORS gain a traverse-only ACL
+    # entry for qemu's uid where one blocks it: they belong to whichever
+    # component created them first (/var/lib/nivuus was 0750 on 2026-11-30,
+    # and qemu could not open windows-source.iso). See
+    # qemu_access.grant_qemu_ancestor_traverse.
     def ensure_qemu_owned(self) -> None:
-        grant_qemu_access([self.source_iso, self.iso_out], self.qemu_owner(),
-                          self.chown)
+        owner = self.qemu_owner()
+        grant_qemu_access([self.source_iso, self.iso_out], owner, self.chown)
         grant_qemu_traverse(self.root, self.chmod)
+        self.grant_ancestors(self.root, owner[0])
 
     def build_done(self) -> bool:
         # THE GUARD IS TRAVERSED BEFORE THE SHORTCUT, not only inside

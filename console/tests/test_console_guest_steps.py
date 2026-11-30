@@ -315,6 +315,7 @@ def arg(cmd, flag):
 # compares the two values rather than reading source text.
 sys.path.insert(0, os.path.join(CONSOLE, "guest"))
 import fetch_payload  # noqa: E402
+import payload  # noqa: E402
 check("guest_steps and fetch_payload name the same agent directory",
       str(steps.PAYLOAD_AGENT_DIR), fetch_payload.AGENT_DIRNAME)
 
@@ -471,11 +472,13 @@ with tempfile.TemporaryDirectory() as tmp:
     check("un secret perime doit etre reecrit",
           other["secrets"].already_done(), False)
 
-    # payload: the predicate stays shallow - fetch_payload.py is offline-first
-    # and cheap to replay - but shallow is NOT "any file at all". It names the
-    # pinned installers (a tree staged before they were downloads, or before a
-    # pin bump, must replay the step) and the desk agent, judged against what
-    # desk published at the moment the question is asked.
+    # payload: the predicate does not re-verify digests - fetch_payload.py is
+    # offline-first and cheap to replay - but it asks build.py's own question
+    # (payload.missing_binaries), names the pinned installers (a tree staged
+    # before they were downloads, or before a pin bump, must replay the step)
+    # and judges the desk agent against what desk published at the moment the
+    # question is asked. The retro side has its own suite,
+    # test_console_payload_retro.py.
     payload_dir = pathlib.Path(payload_cmd[payload_cmd.index("--drivers-dir") + 1])
     payload_dir.mkdir(parents=True, exist_ok=True)
     check("un repertoire de payload vide n est pas fait",
@@ -487,9 +490,15 @@ with tempfile.TemporaryDirectory() as tmp:
     for rel in steps.payload_witnesses():
         (payload_dir / rel).parent.mkdir(parents=True, exist_ok=True)
         (payload_dir / rel).write_text("MZ")
+    check("the pinned installers alone are not what build.py requires",
+          st["payload"].already_done(), False)
+    for subdir, pattern, _what in payload.REQUIRED_BINARIES:
+        staged = payload_dir.joinpath(*subdir.split("/"), pattern.replace("*", "x"))
+        staged.parent.mkdir(parents=True, exist_ok=True)
+        staged.write_text("MZ")
     # NO DESK ON THIS MACHINE: a console without desk is a valid machine,
     # and its payload is complete without any agent.
-    check("without desk, the pinned installers alone make the payload done",
+    check("without desk, build.py's list and the pins make the payload done",
           st["payload"].already_done(), True)
     # ...but an agent.exe left in the tree by an earlier run is stale: the
     # step must replay so fetch_payload.py removes it.
@@ -1122,6 +1131,13 @@ class RecordingChmod:
         os.chmod(path, mode)
 
 
+def _inert_grant_ancestors(path, uid):
+    """The ancestor walk is test_console_qemu_traverse.py's subject. Here it
+    would run the REAL setfacl, for a uid that is not this process's, on the
+    ancestors of the temporary workdir - /tmp/user/0 (0700) on the reference
+    host."""
+
+
 QEMU_UID, QEMU_GID = 64055, 64055  # libvirt-qemu:libvirt-qemu on this host,
 # measured 2026-08-28 via resolve_qemu_owner() itself against the real
 # /var/lib/libvirt/qemu - injected here, never hardcoded in guest_steps.py
@@ -1136,7 +1152,8 @@ with tempfile.TemporaryDirectory() as tmp:
     planned = by_name(steps.plan_steps(
         given, {}, tmp, virsh=FakeVirsh(NO_DOMAIN), runner=runner,
         size_of=lambda d: DISK_BYTES,
-        qemu_owner=lambda: (QEMU_UID, QEMU_GID), chown=chown,
+        qemu_owner=lambda: (QEMU_UID, QEMU_GID),
+        grant_ancestors=_inert_grant_ancestors, chown=chown,
         chmod=chmod,
             definition_on_disk=lambda: False))
     # secrets/ is written by the REAL step, never fabricated: what the
@@ -1212,7 +1229,8 @@ with tempfile.TemporaryDirectory() as tmp:
     build_step = by_name(steps.plan_steps(
         given, {}, tmp, virsh=FakeVirsh(NO_DOMAIN), runner=FakeBuildRunner(),
         size_of=lambda d: DISK_BYTES,
-        qemu_owner=lambda: (QEMU_UID, QEMU_GID), chown=chown,
+        qemu_owner=lambda: (QEMU_UID, QEMU_GID),
+        grant_ancestors=_inert_grant_ancestors, chown=chown,
             definition_on_disk=lambda: False))["build"]
     try:
         build_step.run()
@@ -1238,7 +1256,8 @@ with tempfile.TemporaryDirectory() as tmp:
     build_step = by_name(steps.plan_steps(
         given, {}, tmp, virsh=FakeVirsh(NO_DOMAIN), runner=runner,
         size_of=lambda d: DISK_BYTES,
-        qemu_owner=lambda: (QEMU_UID, QEMU_GID), chown=chown,
+        qemu_owner=lambda: (QEMU_UID, QEMU_GID),
+        grant_ancestors=_inert_grant_ancestors, chown=chown,
         chmod=chmod,
             definition_on_disk=lambda: False))["build"]
 
@@ -1277,7 +1296,8 @@ with tempfile.TemporaryDirectory() as tmp:
     probe = by_name(steps.plan_steps(
         given, {}, tmp, virsh=FakeVirsh(NO_DOMAIN), runner=FakeBuildRunner(),
         size_of=lambda d: DISK_BYTES,
-        qemu_owner=lambda: (QEMU_UID, QEMU_GID), chown=_inert_chown,
+        qemu_owner=lambda: (QEMU_UID, QEMU_GID),
+        grant_ancestors=_inert_grant_ancestors, chown=_inert_chown,
             definition_on_disk=lambda: False))["build"]
     iso_target = pathlib.Path(probe.command[probe.command.index("--output") + 1])
     iso_target.parent.mkdir(parents=True, exist_ok=True)
@@ -1290,7 +1310,8 @@ with tempfile.TemporaryDirectory() as tmp:
     build_step = by_name(steps.plan_steps(
         given, {}, tmp, virsh=FakeVirsh(NO_DOMAIN), runner=runner,
         size_of=lambda d: DISK_BYTES,
-        qemu_owner=lambda: (QEMU_UID, QEMU_GID), chown=chown,
+        qemu_owner=lambda: (QEMU_UID, QEMU_GID),
+        grant_ancestors=_inert_grant_ancestors, chown=chown,
             definition_on_disk=lambda: False))["build"]
     try:
         build_step.already_done()
@@ -1314,7 +1335,8 @@ with tempfile.TemporaryDirectory() as tmp:
     build_step = by_name(steps.plan_steps(
         given, {}, tmp, virsh=FakeVirsh(NO_DOMAIN), runner=FakeBuildRunner(),
         size_of=lambda d: DISK_BYTES,
-        qemu_owner=lambda: (QEMU_UID, QEMU_GID), chown=_inert_chown,
+        qemu_owner=lambda: (QEMU_UID, QEMU_GID),
+        grant_ancestors=_inert_grant_ancestors, chown=_inert_chown,
         chmod=chmod,
             definition_on_disk=lambda: False))["build"]
     build_step.run()
@@ -1332,7 +1354,8 @@ with tempfile.TemporaryDirectory() as tmp:
     build_step = by_name(steps.plan_steps(
         given, {}, tmp, virsh=FakeVirsh(NO_DOMAIN), runner=FakeBuildRunner(),
         size_of=lambda d: DISK_BYTES,
-        qemu_owner=lambda: (QEMU_UID, QEMU_GID), chown=_inert_chown,
+        qemu_owner=lambda: (QEMU_UID, QEMU_GID),
+        grant_ancestors=_inert_grant_ancestors, chown=_inert_chown,
         chmod=chmod,
             definition_on_disk=lambda: False))["build"]
     try:

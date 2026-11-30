@@ -199,20 +199,20 @@ Known gaps in this chain, named rather than hidden:
   multi-gigabyte ISO, which would need resume, integrity checking and free
   space accounting this phase did not build. Point it at a path that already
   exists on the target — see the wizard table below.
-- **The `payload` step's own "already done" check is shallow**: a directory
-  with at least one file in it counts as done, even if `fetch_payload.py`
-  was interrupted mid-fetch. A partial payload is not caught here — it is
-  caught, and repaired, by the `build` step re-running against it.
-- **`retro: true` cannot succeed on a target, even though the wizard offers
-  it.** `fetch_payload.py`'s `RETRO_SRC` default is derived from its own
-  deployed path (`Path(__file__).resolve().parents[2].parent / "retro"`),
-  which resolves to `/opt/retro` once this package is copied to
-  `/opt/nivuus-packages/console/` — and nothing creates that directory on a
-  target. `build_retro_wheels()` refuses by name (`no retro package at
-  /opt/retro`) the moment it does not find a `pyproject.toml` there, which
-  fails the whole `payload` step. Wiring `packages/retro`'s own checkout
-  onto the target (or overriding `--retro-src`) is unfinished work, not a
-  hidden default that happens to work.
+- **The `payload` step's "already done" check asks what `build.py` will
+  require** (fixed 2026-11-30): `payload.missing_binaries()` with the same
+  retro decision as `fetch_payload.py`/`build.py` (the `retro` answer, else
+  the wizard's marker), plus the pinned artefacts by their pinned names and
+  the desk agent desk publishes now. It does not re-verify digests —
+  `fetch()` does that when the step replays. Before, a payload staged with
+  retro off stayed "done" after the answer moved to retro on, and `build`
+  refused on the missing retro files with nothing left to fetch them.
+- **The retro wheel is a pinned nivuus/retro release** (fixed 2026-11-30):
+  `pinned_installers.RETRO_WHEEL` (version, asset name, sha256), downloaded
+  with the other `--retro` artefacts. Shipping a newer retro to a console
+  therefore means bumping that pin in this package. `--retro-src <checkout>`
+  remains as an explicit developer override; activate never passes it, and
+  the next activation brings the payload back to the pinned release.
 - **The WinRM password-file path is deduced from the pipeline, never
   measured against a real guest.** `console/guest_secrets.py` holds the one
   path `guest_steps.py`'s `secrets` step writes the admin password to, and

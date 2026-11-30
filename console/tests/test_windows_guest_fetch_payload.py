@@ -151,10 +151,9 @@ check("le nom du fichier depose porte cette meme version",
       _by_name["retro-python"].dest.name,
       f"python-{fetch_payload.RETRO_PYTHON_VERSION}-amd64.exe")
 
-# Les roues sont construites depuis le depot voisin packages/retro, jamais
-# depuis PyPI : c est ce depot-ci qui decide quelle version part sur l invite.
-check("la source par defaut du paquet est le depot voisin packages/retro",
-      fetch_payload.RETRO_SRC.name, "retro")
+# By default the retro wheel is the pinned nivuus/retro release (see
+# test_console_payload_retro.py); --retro-src is an explicit developer
+# override, and a path that is not a checkout is refused by name.
 with tempfile.TemporaryDirectory() as tmp:
     root = pathlib.Path(tmp)
     try:

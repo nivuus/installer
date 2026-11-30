@@ -81,7 +81,8 @@ from guest_fingerprint import (  # noqa: E402,F401
     build_stamp_path, package_inputs, payload_tree, undeclared_guest_modules,
     write_build_stamp)
 from guest_payload_step import (  # noqa: E402,F401
-    PAYLOAD_AGENT_DIR, agent_staged, payload_done, payload_witnesses)
+    PAYLOAD_AGENT_DIR, agent_staged, payload_done, payload_witnesses,
+    retro_wanted)
 from guest_secret_step import (  # noqa: E402
     secret_answer, secrets_done, write_secrets)
 from guest_step import (  # noqa: E402,F401
@@ -95,7 +96,8 @@ from iso_volume import (  # noqa: E402,F401
     ISO_SECTOR, ISO_SYSTEM_AREA, ISO_TERMINATOR_TYPE, copy_is_complete,
     iso_volume_size)
 from qemu_access import (  # noqa: E402,F401
-    QEMU_STATE_DIR, grant_qemu_access, resolve_qemu_owner)
+    QEMU_STATE_DIR, grant_qemu_access, grant_qemu_ancestor_traverse,
+    resolve_qemu_owner)
 from windows_medium import (  # noqa: E402,F401
     WINDOWS_MEDIA_FILENAME, copy_windows_medium, media_identity,
     require_windows_iso_answer, windows_media_path)
@@ -139,12 +141,14 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
                build_inputs: Mapping[str, str] | None = None,
                pci_address_of: Callable[[str], str | None] | None = None,
                qemu_owner: Callable[[], tuple[int, int]] | None = None,
+               grant_ancestors: Callable[[Path, int], None] | None = None,
                chown: Callable[[str, int, int], None] | None = None,
                chmod: Callable[[str, int], None] | None = None,
                extract: Callable[[str, str], bytes] | None = None,
                varstore_exists: Callable[[], bool] | None = None,
                definition_on_disk: Callable[[], bool] | None = None,
-               published_agent: Callable[[], object] | None = None
+               published_agent: Callable[[], object] | None = None,
+               retro_marker: str | None = None
                ) -> list[Step]:
     """The seven steps, in order, for this host's answers. Runs nothing.
 
@@ -168,10 +172,18 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
     # it would conclude from whatever VMs happen to exist on the machine
     # running the tests.
     definition_on_disk = definition_on_disk or domain_definition_on_disk
+    # The real one runs getfacl/setfacl on the workdir's ancestors; injected
+    # by suites that observe the call rather than the host's ACLs.
+    grant_ancestors = grant_ancestors or grant_qemu_ancestor_traverse
     python = python or sys.executable or "python3"
 
     secrets = {key: secret_answer(answers, key) for key in SECRET_FILES}
     retro_flag = _retro_flag(answers)
+    # What the payload must carry, decided like fetch_payload.py and build.py
+    # decide it (see retro_wanted). `retro_marker` is injectable for the
+    # same reason as definition_on_disk: the real one is /etc/nivuus/retro.json
+    # on whatever machine runs the suite.
+    retro = retro_wanted(answers, retro_marker)
     disk_mode, disk_mode_explicit = requested_disk_mode(answers)
     # NEVER synthesised: --target-disk-verified is build.py's record that a
     # HUMAN checked which disk this is. Inventing it here would forge that
@@ -278,13 +290,14 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
         runner=runner, qemu_owner=qemu_owner, chown=chown, chmod=chmod,
         refuse_implicit_wipe=refuse_wipe,
         answer_iso_consumed=domain.answer_iso_consumed,
-        build_inputs=build_inputs)
+        build_inputs=build_inputs, grant_ancestors=grant_ancestors)
 
     return [
         Step("secrets", lambda: secrets_done(secret_paths, secrets),
              lambda: write_secrets(secret_dir, secret_paths, secrets), None, None,
              "write the three 0600 files build.py reads its secrets from"),
-        Step("payload", lambda: payload_done(payload_dir, published_agent),
+        Step("payload",
+             lambda: payload_done(payload_dir, published_agent, retro),
              lambda: runner(payload_cmd), payload_cmd,
              None, "fetch the offline payload binaries"),
         Step("build", image.build_done, image.build_run, build_cmd, image.fingerprint,
