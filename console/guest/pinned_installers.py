@@ -101,12 +101,13 @@ PINNED = (
 # identity its in-tree backend burns in at build time
 # (0.1.0+<timestamp>.<digest>.g<sha>, see retro's pyproject.toml), and
 # retro_sync.py reads that identity back from the wheel to check the console
-# runs it. v1.7.0's wheel was built from 22afdd4, the tag's commit; its
-# digest is the one the release's SHA256SUMS lists, re-measured on
-# 2026-11-30 by downloading the asset. Bumping it means changing the
+# runs it. v1.7.4's wheel was built from 8ecea7b, the tag's commit (it
+# carries the Vita3K pin, nivuus/retro#15); its digest is the one the
+# release's SHA256SUMS lists, re-measured on 2026-11-30 by downloading the
+# asset. Bumping it means changing the
 # version, the file name and the digest together, from the new release.
-RETRO_VERSION = "1.7.0"
-_RETRO_WHEEL_FILENAME = ("retro-0.1.0+20260927195035.f2e75fd5.g22afdd4-"
+RETRO_VERSION = "1.7.4"
+_RETRO_WHEEL_FILENAME = ("retro-0.1.0+20261130221725.ha93a1d8f.g8ecea7b-"
                          "py3-none-any.whl")
 RETRO_WHEEL = PinnedInstaller(
     name="retro-wheel",
@@ -115,7 +116,7 @@ RETRO_WHEEL = PinnedInstaller(
     # GitHub escapes the `+` of the asset name as %2B in its download URL.
     url=("https://github.com/nivuus/retro/releases/download/"
          f"v{RETRO_VERSION}/{_RETRO_WHEEL_FILENAME.replace('+', '%2B')}"),
-    sha256="fc30b91573272cd409e755fef2ee4316f97c0efb5d2ebf99ea93b69b82c489de",
+    sha256="2058a5149f1118d14830beb77168d60f3f1b916520be70b8b07362a8ae83c1f2",
 )
 
 
