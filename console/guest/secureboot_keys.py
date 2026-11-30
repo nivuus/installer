@@ -33,15 +33,16 @@ Source. github.com/microsoft/secureboot_objects at commit
 3d762aecbaecd12402efd21ba89c8c7bd40da4bd (2026-11-04):
 PreSignedObjects/KEK/Certificates/*.der, PreSignedObjects/DB/Certificates/
 *.der and PostSignedObjects/SignedByKEK2023/dbx_x64.efiauth2, vendored under
-guest/secureboot/ and pinned below by sha256. A certificate's sha256 is also
+guest/secureboot/ next to that repository's License.txt (BSD-2-Clause-Patent)
+and pinned below by sha256. A certificate's sha256 is also
 its fingerprint, so the same pin checks the file and, afterwards, the
 written varstore. The three 2023 certificates python3-virt-firmware 24.11
 bundles are byte-identical to Microsoft's; they are not used because that
 version has no Option ROM CA, its only shortcut that adds a KEK replaces the
 PK too, and 26.x renamed them.
 
-How. Only python3-virt-firmware's own primitives, stable from 24.11 (trixie)
-to 26.x: VarList.add_cert() is what `virt-fw-vars --add-kek/--add-db` runs,
+How. Only python3-virt-firmware's own primitives, present unchanged in
+Debian's 24.11-2 (trixie) and in 26.10 (the suite passes on both): VarList.add_cert() is what `virt-fw-vars --add-kek/--add-db` runs,
 and EfiVar(authdata=...) is what `virt-fw-vars --set-dbx` runs. Offline
 edits of a varstore that no firmware is running are not authenticated
 writes; that is how virt-fw-vars enrolls keys too.

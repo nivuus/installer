@@ -230,7 +230,7 @@ the raw copy, reads as half-defined, and `define` would refuse. Suite: `test_con
 
 **A FRESH VARSTORE MUST TRUST WHAT THE KEPT ESP IS SIGNED WITH (field,
 2026-11-30 21:30, C7 rebuild, before #109).** Debian's `OVMF_VARS_4M.ms.fd`
-enrolls only the 2011 Microsoft keys (PK/KEK = Debian's test key + "Microsoft
+enrolls only the 2011 Microsoft keys (PK and KEK: Debian's own key + "Microsoft
 Corporation KEK CA 2011"; db = "Windows Production PCA 2011" + "UEFI CA
 2011"). The old production varstore also had "Windows UEFI CA 2023",
 "Microsoft UEFI CA 2023" and "Microsoft Option ROM UEFI CA 2023" in db (KEK
