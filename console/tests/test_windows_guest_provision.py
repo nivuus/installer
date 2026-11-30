@@ -1395,15 +1395,16 @@ _idx_warn = _first_line_with("warning: au moins un emulateur")
 check("le temoin est ecrit dans la branche de l echec partiel",
       _idx_status_partial >= 0 and abs(_idx_warn - _idx_status_partial) <= 2, True)
 
-# 9. Les flux d erreur des outils natifs. pip ecrit A COUP SUR sur stderr
-# l avertissement « installed in ... which is not on PATH » (le PATH machine a
-# change, pas celui de ce processus), et PowerShell 5.1 sous
-# $ErrorActionPreference = 'Stop' peut promouvoir ce flux en erreur
-# terminante : une installation REUSSIE echouerait sur un avertissement.
+# 9. Native tools' stderr. pip ALWAYS writes its "installed in ... which is
+# not on PATH" warning to stderr, and under 'Stop' Windows PowerShell 5.1 turns
+# ANY native stderr line into a terminating error - 2>&1 does NOT prevent it
+# (measured on the guest 2026-11-30: the first real run died there after a
+# successful install). Both calls go through Invoke-Native, which scopes
+# 'Continue'; console/tests/test_native_stderr.ps1 guards every other site.
 for needle, what in [("-m pip install", "pip"), ("$retroExe install", "retro install")]:
     _lines = [ln for ln in _retro_lines if needle in ln]
-    check(f"{what} redirige son flux d erreur (2>&1)",
-          bool(_lines) and all("2>&1" in ln for ln in _lines), True)
+    check(f"{what} runs through Invoke-Native",
+          bool(_lines) and all("Invoke-Native {" in ln for ln in _lines), True)
 
 # 10. Un seul installateur Python. Un relevement de version laisse l ANCIEN
 # dans le dossier des pilotes ; « le premier par ordre alphabetique » est

@@ -31,6 +31,7 @@ param([Parameter(Mandatory = $true)][string]$PayloadRoot)
 
 $ErrorActionPreference = 'Stop'
 $PayloadWinget = Join-Path $PayloadRoot 'drivers\winget'
+. (Join-Path $PayloadRoot 'provision\assets\native.ps1')
 # Copie sur C: de ce que le rafraichissement de l etape 34 devra dot-sourcer a
 # CHAQUE ouverture de session : l ISO de charge utile n est pas garantie montee
 # des que le provisionnement est fini, et une tache qui la cherche echouerait
@@ -108,7 +109,7 @@ catch {
     if ($bundleError) { $detail += " Le bundle avait rendu : $bundleError" }
     throw "$($_.Exception.Message)$detail"
 }
-$version = @(& $winget --version 2>&1 | ForEach-Object { "$_" })
+$version = @(Invoke-Native { & $winget --version })
 if ($LASTEXITCODE -ne 0) {
     throw "$winget existe mais 'winget --version' a rendu $LASTEXITCODE : $($version -join ' ')"
 }
