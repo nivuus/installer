@@ -59,6 +59,8 @@ def exclusive():
         except BlockingIOError:
             yield False
             return
+        except OSError as exc:
+            raise LockError(f"cannot lock {path} ({exc})") from exc
         yield True
     finally:
         os.close(fd)

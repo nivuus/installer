@@ -297,7 +297,7 @@ def sync(args, host=guest.Host) -> int:
         raise guest.SyncError(str(exc)) from exc
     flags = [f"--{name.replace('_', '-')}" for name in ("adopt", "retry", "reject")
              if getattr(args, name)]
-    log("info", "deferred: another agent-sync run is in progress on this host "
+    log("warning" if flags else "info", "deferred: another agent-sync run is in progress on this host "
                 f"(lock {agent_sync_lock.lock_path()}); nothing was done"
                 + (f", {' '.join(flags)} was not applied: run it again once that "
                    "run has ended" if flags else ""))
