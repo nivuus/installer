@@ -1399,12 +1399,17 @@ check("le temoin est ecrit dans la branche de l echec partiel",
 # not on PATH" warning to stderr, and under 'Stop' Windows PowerShell 5.1 turns
 # ANY native stderr line into a terminating error - 2>&1 does NOT prevent it
 # (measured on the guest 2026-11-30: the first real run died there after a
-# successful install). Both calls go through Invoke-Native, which scopes
-# 'Continue'; console/tests/test_native_stderr.ps1 guards every other site.
-for needle, what in [("-m pip install", "pip"), ("$retroExe install", "retro install")]:
+# successful install). Every Python call goes through Invoke-Python, which
+# wraps Invoke-Native (it scopes 'Continue'; console/tests/test_native_stderr.ps1
+# guards every other site) and makes the child write, and PowerShell read,
+# UTF-8: without it the 2026-11-30 witness turned every accented letter of the
+# report into another character (cp1252 written, cp850 read). Its behaviour
+# is run under pwsh by console/tests/test_python_encoding.ps1.
+for needle, what in [("-m pip install", "pip"), ("$retroExe identite", "retro identite"),
+                     ("$retroExe install", "retro install")]:
     _lines = [ln for ln in _retro_lines if needle in ln]
-    check(f"{what} runs through Invoke-Native",
-          bool(_lines) and all("Invoke-Native {" in ln for ln in _lines), True)
+    check(f"{what} runs through Invoke-Python",
+          bool(_lines) and all("Invoke-Python {" in ln for ln in _lines), True)
 
 # 10. Un seul installateur Python. Un relevement de version laisse l ANCIEN
 # dans le dossier des pilotes ; « le premier par ordre alphabetique » est
