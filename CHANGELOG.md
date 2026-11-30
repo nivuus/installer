@@ -5,6 +5,10 @@ Historique des versions et modifications de Nivuus.
 ## [Non publié]
 
 ### Ajouté
+- Boîte noire : santé du lien PCIe de la carte graphique, montée sur une
+  rallonge (riser). Pour la carte et son port, les totaux d'erreurs AER
+  (corrigées, non fatales, fatales), et pour le port la vitesse et la largeur
+  négociées. Toute hausse d'un total est écrite dans le journal.
 - Boîte noire : état de l'onduleur (statut, tension secteur, charge, batterie)
   relevé toutes les 2 s par NUT, et chaque changement de statut écrit dans le
   journal, pour savoir au prochain gel si le secteur a bougé.
@@ -29,6 +33,11 @@ Historique des versions et modifications de Nivuus.
   pré-requis manquant est refusé au wizard plutôt qu'en cours d'installation.
 
 ### Corrigé
+- Moteur d'installation : `--stop-after plan` fait un vrai essai à blanc
+  (détection du matériel, planification des packages, disque cible intact).
+  La documentation présentait `--stop-after partition` comme un essai « sans
+  toucher au disque », alors que cette valeur efface le disque configuré
+  (`wipefs -a`, `sgdisk --zap-all`) avant de s'arrêter.
 - Console : Big Picture ouvre de nouveau sans fenêtre « Ouvrir avec »
   quand Steam tourne déjà. Le lien `steam://open/bigpicture` est confié à
   `steam.exe` au lieu de passer par les associations de Windows.

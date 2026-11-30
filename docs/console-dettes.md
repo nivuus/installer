@@ -784,6 +784,13 @@ du dépôt. Le filet de `nivuus/retro` qui doit rattraper cette bascule est livr
 sur `main` — donc dans le dépôt, donc pas sur cette machine. Tant que C7 tient,
 C2 attend. Voir la porte en tête de C2.
 
+**2026-11-30 — the watch now says it.** On a guest whose marker carries an
+older version and whose domain has no install media, `guest-ready-watch.py`
+logs `outdated` once (both versions, this entry's name) and stops its timer,
+instead of `failed`. It is said only when `activate` re-arms the timer, i.e.
+at each `nivuus update console`: still not a standing alarm, and the remedy is
+still a rebuild.
+
 ### Tentative du 2026-09-05 : trois obstacles distincts, aucun levé
 
 La reconstruction a été autorisée par le propriétaire et **n'a pas eu lieu**.

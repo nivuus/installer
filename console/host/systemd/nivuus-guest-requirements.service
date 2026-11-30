@@ -1,0 +1,14 @@
+[Unit]
+Description=Apply in the Windows guest what desk declares it needs (deferred while the guest is off)
+# Started by nivuus-guest-requirements.timer. No [Install] section: like
+# nivuus-guest-agent-sync.service, only its trigger is armed.
+
+[Service]
+Type=oneshot
+# Run in place, from the package tree `nivuus update console` replaces; it
+# reads desk's declaration from /opt/nivuus-packages/desk/, which
+# `nivuus update desk` replaces.
+ExecStart=/usr/bin/python3 /opt/nivuus-packages/console/guest/guest_requirements.py
+# Enabling a Windows feature is a DISM operation; guest_requirements.py
+# bounds the guest call at 15 min itself.
+TimeoutStartSec=20min

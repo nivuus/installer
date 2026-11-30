@@ -79,6 +79,9 @@ WANTS = {
     # Installs the pinned smartmontools in a guest provisioned before stage
     # 38 existed, or whose stage 38 failed (guest/smartmontools_sync.py).
     "nivuus-guest-smartmontools.timer": "timers.target.wants",
+    # Applies what desk declares it needs in the guest (ProjFS) whenever the
+    # guest runs (guest/guest_requirements.py).
+    "nivuus-guest-requirements.timer": "timers.target.wants",
 }
 
 UNIT_DIR = "etc/systemd/system"

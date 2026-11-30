@@ -1,0 +1,14 @@
+{
+  "contract": 1,
+  "example_features": [
+    "Client-ProjFS"
+  ],
+  "example_text": "{\n  \"schema\": 1,\n  \"windows_optional_features\": [\n    \"Client-ProjFS\"\n  ]\n}\n",
+  "feature_pattern": "[A-Za-z0-9][A-Za-z0-9._-]{0,99}",
+  "file": "guest-requirements.json",
+  "keys": [
+    "schema",
+    "windows_optional_features"
+  ],
+  "schema": 1
+}

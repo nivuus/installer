@@ -1,0 +1,12 @@
+[Unit]
+Description=Periodic check that the Windows guest has what desk declares it needs
+
+[Timer]
+OnBootSec=3min
+# A pass that has nothing new to look at runs two virsh queries and exits:
+# guest_requirements.py contacts the guest once per boot of it (new libvirt
+# domain id, i.e. every start and every wake from hibernation).
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

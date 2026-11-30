@@ -130,7 +130,15 @@ things about it are easy to break:
   guest wrote a current `C:\nivuus\state\PROVISION.failed` (stage and error
   logged) and otherwise follows the 2h timeout, and since 2026-11 it no longer
   stops the timer: it re-checks every 30 min so a late `PROVISION.done` is
-  still followed by the redefinition. On `ready` it
+  still followed by the redefinition. A `PROVISION.failed` is stale once a
+  later `provision.started`, a later stamp of the stage it names, or a later
+  `PROVISION.done` exists (`guest/provision_state.py`, which also parses the
+  one WinRM read of `C:\nivuus\state`). `outdated` (2026-11-30) is terminal:
+  a finished marker of an OLDER version on a domain with no install media
+  means no installation is running, so the watch says so once and stops,
+  never redefining - before, every `nivuus update console` re-armed the
+  timer on the B1 production guest and it reported a three-month-old NVIDIA
+  failure, then would have reported FAILED forever (debt C7). On `ready` it
   redefines the domain **without** either install medium
   (`domain.py define --replace --keyed-varstore`), stopping the timer only
   once that redefinition itself has actually succeeded, so a transient
