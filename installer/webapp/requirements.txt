@@ -7,7 +7,7 @@
 # (iso-build/config/hooks/normal/0500-nivuus-venv.hook.chroot). Pinned, and
 # equal to the pins of the repository's requirements.txt (CI), checked by
 # scripts/tests/test_requirements_pins.py.
-fastapi==0.163.1
+fastapi==0.165.0
 uvicorn[standard]==0.54.0
 pydantic==2.14.3
 jinja2==3.1.6
