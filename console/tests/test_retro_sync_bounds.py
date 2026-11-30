@@ -25,6 +25,9 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "console" / "guest"))
 
 import retro_sync  # noqa: E402
+# WINRM_EXEC is read by _winrm_run() from the module that defines both,
+# so the substitution below is made there, not on the re-export.
+import retro_sync_guest  # noqa: E402
 
 failures = []
 
@@ -50,14 +53,14 @@ with tempfile.TemporaryDirectory() as d:
     fake.write_text("import os, time\n"
                     f"open({str(pid_file)!r}, 'w').write(str(os.getpid()))\n"
                     "time.sleep(60)\n")
-    real_exec = retro_sync.WINRM_EXEC
-    retro_sync.WINRM_EXEC = fake
+    real_exec = retro_sync_guest.WINRM_EXEC
+    retro_sync_guest.WINRM_EXEC = fake
     try:
         started = time.monotonic()
         error = raised(retro_sync._winrm_run, "ps", "Start-Sleep 3600", timeout=1)
         elapsed = time.monotonic() - started
     finally:
-        retro_sync.WINRM_EXEC = real_exec
+        retro_sync_guest.WINRM_EXEC = real_exec
     check("a WinRM call that does not return raises GuestTimeout",
           type(error).__name__, "GuestTimeout")
     check("... which is a GuestError, so the caller's handling applies",
