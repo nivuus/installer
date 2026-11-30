@@ -1097,6 +1097,14 @@ prédicats et exécutions — chaque prédicat reste dans le même module que le
 lives ». Restent dus : `retro_sync.py`, `hardware.py`, `fetch_payload.py`,
 `guest-ready-watch.py`.
 
+**Payé pour `fetch_payload.py` le 2026-11-30** (668 lignes, marqueur
+`allow-long-file` retiré) : le téléchargement et son manifeste TOFU
+(`payload_fetch.py`), virtio (`virtio_payload.py`) et winget
+(`winget_payload.py`) sortent ; `fetch_payload.py` garde la CLI, le plan, l'agent
+desk et le retrogaming, et réexporte tout. Les trois modules entrent dans
+`BUILD_INPUT_FILES` : l'empreinte de l'ISO invité a bougé une fois avec ce
+découpage. Carte : puce « Where the payload fetcher lives ».
+
 **Payé pour `hardware.py` le 2026-11-30** (777 lignes, marqueur
 `allow-long-file` retiré) : découpé par sujet en six modules `console/hw_*.py`
 (sonde, PCI, blocs sysfs, NVMe, CPU, SMBIOS), corps déplacés à l'identique ;
@@ -1151,6 +1159,10 @@ qu'en CI-1 : exception nommée, pas contrôle baissé.
 en anglais en corrigeant son réveil à froid (voir
 `docs/claude/host-stability-incidents.md`) ; il ne porte plus l'exemption.
 Restent quatorze fichiers.
+
+`console/guest/winget_payload.py` porte le marqueur depuis le 2026-11-30 : le
+commentaire français daté de l'épinglage de winget y a été déplacé tel quel
+au découpage de `fetch_payload.py` (CI-1). Même dette, un fichier de plus.
 
 **Ce qui reste dû :** la traduction. Elle n'a pas été faite ici parce que ces
 commentaires portent des **mesures** — des dates, des versions, des observations
