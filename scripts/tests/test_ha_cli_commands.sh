@@ -41,8 +41,11 @@ done
 echo "--- the case table covers every command and subcommand"
 # shellcheck disable=SC2329  # called by the sourced case table
 t() { echo "${4:-} ${5:-}"; }
+# Sourced from a function, not straight inside $( ): shellcheck 0.11.0 (the CI
+# runner's) crashes in checkCmd on the bare form when cases.sh is also checked.
 # shellcheck source=scripts/tests/ha_cli/cases.sh
-covered=$(source "$DIR/cases.sh")
+load_cases() { source "$DIR/cases.sh"; }
+covered=$(load_cases)
 arms=$(sed -n 's/^    \([a-z][a-z|-]*\))$/\1/p' "$HA" | tr '|' '\n' | sort -u)
 for cmd in $arms; do
     printf '%s\n' "$covered" | command grep -q -e "^$cmd " \
