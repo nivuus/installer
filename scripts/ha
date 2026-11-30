@@ -7,12 +7,23 @@ set -euo pipefail
 # Configuration file
 CONFIG_FILE="${HOME}/.config/nivuus/ha.conf"
 
-# Default configuration (localhost with embedded token)
+# The token comes from the environment or the config file, never from this
+# script: it is installed world-readable in /usr/local/bin, so any default
+# written here is a credential handed to every local user.
 HA_URL="${HA_URL:-http://localhost:8123}"
-HA_TOKEN="${HA_TOKEN:-<HA_LONG_LIVED_TOKEN>}"
+HA_TOKEN="${HA_TOKEN:-}"
 
-# Load configuration if exists
+# The config file holds a long-lived token and is sourced as shell code, so it
+# must belong to the caller and be closed to group and others (chmod 600).
 if [[ -f "$CONFIG_FILE" ]]; then
+    config_mode=$(stat -c '%a' "$CONFIG_FILE")
+    config_owner=$(stat -c '%u' "$CONFIG_FILE")
+    if (( 8#$config_mode & 8#077 )) || [[ "$config_owner" != "$(id -u)" ]]; then
+        echo "Error: $CONFIG_FILE must be owned by uid $(id -u) with mode 600" \
+             "(found owner uid $config_owner, mode $config_mode)." >&2
+        echo "Fix it with: chmod 600 '$CONFIG_FILE'" >&2
+        exit 1
+    fi
     # shellcheck source=/dev/null
     source "$CONFIG_FILE"
 fi
@@ -27,21 +38,23 @@ NC='\033[0m' # No Color
 # Check if token is configured
 if [[ -z "$HA_TOKEN" ]]; then
     echo -e "${RED}Error: Home Assistant token not configured${NC}" >&2
-    echo -e "${YELLOW}Create config file:${NC} $CONFIG_FILE" >&2
-    echo ""
-    echo "Example configuration:"
-    echo "  HA_URL=\"http://192.168.1.100:8123\""
-    echo "  HA_TOKEN=\"your-long-lived-token-here\""
-    echo ""
-    echo "Or set environment variables:"
-    echo "  export HA_TOKEN=\"your-token-here\""
-    echo ""
-    echo -e "${BLUE}To create a long-lived token:${NC}"
-    echo "  1. Open Home Assistant web interface"
-    echo "  2. Click on your profile (bottom left)"
-    echo "  3. Scroll to 'Long-Lived Access Tokens'"
-    echo "  4. Click 'Create Token'"
-    echo "  5. Copy the token and add it to the config file"
+    {
+        echo -e "${YELLOW}Create config file (mode 600):${NC} $CONFIG_FILE"
+        echo ""
+        echo "Example configuration:"
+        echo "  HA_URL=\"http://192.168.1.100:8123\""
+        echo "  HA_TOKEN=\"your-long-lived-token-here\""
+        echo ""
+        echo "Or set environment variables:"
+        echo "  export HA_TOKEN=\"your-token-here\""
+        echo ""
+        echo -e "${BLUE}To create a long-lived token:${NC}"
+        echo "  1. Open Home Assistant web interface"
+        echo "  2. Click on your profile (bottom left)"
+        echo "  3. Open the Security tab, section 'Long-lived access tokens'"
+        echo "  4. Click 'Create Token'"
+        echo "  5. Copy the token into the config file, then: chmod 600 $CONFIG_FILE"
+    } >&2
     exit 1
 fi
 
