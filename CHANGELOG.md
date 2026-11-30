@@ -38,6 +38,11 @@ Historique des versions et modifications de Nivuus.
   « Press any key to boot from CD or DVD », puis la machine démarre sur son
   disque. Les douze appuis sur Entrée envoyés au jugé sont supprimés : le
   30/11 ils avaient manqué l'invite et ouvert les menus du micrologiciel.
+- Console : une réinstallation redémarre sur son disque. Le micrologiciel de
+  la machine virtuelle fait désormais confiance aux certificats Secure Boot
+  2023 de Microsoft (en plus de ceux de 2011) et reçoit la liste de
+  révocation actuelle ; le gestionnaire de démarrage laissé sur le disque par
+  les mises à jour de Windows, signé en 2023, était refusé en silence.
 - Moteur d'installation : `--stop-after plan` fait un vrai essai à blanc
   (détection du matériel, planification des packages, disque cible intact).
   La documentation présentait `--stop-after partition` comme un essai « sans

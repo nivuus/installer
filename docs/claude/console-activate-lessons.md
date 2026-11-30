@@ -228,6 +228,34 @@ missed on 2026-11-30 was never established, and no longer matters to this
 path. Do not deploy while an install is running: its old-shape domain names
 the raw copy, reads as half-defined, and `define` would refuse. Suite: `test_console_boot_once.py`.
 
+**A FRESH VARSTORE MUST TRUST WHAT THE KEPT ESP IS SIGNED WITH (field,
+2026-11-30 21:30, C7 rebuild, before #109).** Debian's `OVMF_VARS_4M.ms.fd`
+enrolls only the 2011 Microsoft keys (PK/KEK = Debian's test key + "Microsoft
+Corporation KEK CA 2011"; db = "Windows Production PCA 2011" + "UEFI CA
+2011"). The old production varstore also had "Windows UEFI CA 2023",
+"Microsoft UEFI CA 2023" and "Microsoft Option ROM UEFI CA 2023" in db (KEK
+still 2011 only: Windows cannot update a KEK signed by someone else's PK) and
+Windows Update had moved the ESP's `bootmgfw.efi`/`bootx64.efi` to the 2023
+CA. A rebuild keeps that ESP: OVMF refused both loaders ("Boot From File"
+returned to the menu, then "No bootable option or device was found").
+Recovered by restoring the old varstore. The 2011 CAs expire in 2026, so
+wipe mode will hit the same thing once the media move to 2023. **Fix:
+`guest/secureboot_keys.py`**, called by every `seed_varstore()`: adds KEK
+"Microsoft Corporation KEK 2K CA 2023" and the three 2023 db CAs, and
+replaces dbx with Microsoft's `dbx_x64.efiauth2` (291 hashes: production's
+dbx minus OVMF's placeholder). All five objects come from
+`microsoft/secureboot_objects` at 3d762aec, are vendored in `guest/secureboot/`
+and pinned by sha256; the result is checked by fingerprint. `domain.py
+define` now writes the varstore after every define that finds none, not only
+the install one (`key_fresh_varstore()`); an existing varstore (the
+`--keyed-varstore` steady-state redefine) is never rewritten. **Bench, this
+host's OVMF:** a loader signed only by Microsoft UEFI CA 2023 (Debian's shim
+with its 2011 signature stripped by `pe-addsigs --replace`) got `Access Denied`
+→ "No bootable option" from the raw template (the field symptom), and `starting
+Boot0001` from the keyed varstore. `bench_boot_once.py` with the keyed varstore
+(dbx included) still reaches "Windows 11 Setup" from the LTSC medium.
+Suite: `test_console_secureboot_keys.py`.
+
 **THE 2026-08-28 IDENTITY FIX WAS ITSELF INERT IN PRODUCTION (found 2026-10-08).**
 `domain_defined()` checks the passthrough disk's PCI address against the
 domain's `<hostdev>`, but it resolved the `dedicated_nvme` answer through

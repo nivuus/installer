@@ -25,7 +25,10 @@ code + MS varstore): with order 2, the seeded Boot0099 boots first, and a
 system_reset afterwards boots the NVMe.
 
 The varstore is edited with python3-virt-firmware (Gerd Hoffmann's edk2
-varstore tooling, packaged in Debian), never by hand.
+varstore tooling, packaged in Debian), never by hand. Every varstore this
+package writes also carries Microsoft's current Secure Boot keys
+(secureboot_keys.py): the Debian template alone holds only the 2011 ones,
+and a REBUILD keeps an ESP whose boot manager may be signed by the 2023 CA.
 """
 from __future__ import annotations
 
@@ -33,6 +36,8 @@ import os
 import struct
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+from secureboot_keys import SecureBootKeysError, enroll_current_keys
 
 BOOT_OPTION = 0x0099
 BOOT_TITLE = "Windows install medium"
@@ -99,8 +104,11 @@ def medium_device_path(domain_xml: str, medium: str) -> bytes:
             + _END)
 
 
-def seed_varstore(template: str, dest: str, device_path: bytes) -> None:
-    """Write `dest`: `template` plus Boot0099 -> device_path and BootNext.
+def seed_varstore(template: str, dest: str,
+                  device_path: bytes | None = None) -> None:
+    """Write `dest`: `template` with Microsoft's current Secure Boot keys
+    enrolled, plus - when `device_path` is given - Boot0099 -> device_path
+    and BootNext.
 
     Atomic (temp file, then rename) and 0600 like the varstore libvirt would
     have created: an interrupted seed leaves no varstore at all, so the
@@ -123,9 +131,14 @@ def seed_varstore(template: str, dest: str, device_path: bytes) -> None:
             f"cannot read the varstore template {template}: "
             f"{exc.strerror or exc}") from None
     varlist = store.get_varlist()
-    varlist.set_boot_entry(BOOT_OPTION, BOOT_TITLE,
-                           devpath.DevicePath(device_path))
-    varlist.set_boot_next(BOOT_OPTION)
+    try:
+        enroll_current_keys(varlist)
+    except SecureBootKeysError as exc:
+        raise BootOnceError(f"cannot key the varstore: {exc}") from None
+    if device_path is not None:
+        varlist.set_boot_entry(BOOT_OPTION, BOOT_TITLE,
+                               devpath.DevicePath(device_path))
+        varlist.set_boot_next(BOOT_OPTION)
     partial = Path(dest).with_name(Path(dest).name + ".partial")
     try:
         store.write_varstore(str(partial), varlist)
