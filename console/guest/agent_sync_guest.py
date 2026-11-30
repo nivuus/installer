@@ -78,9 +78,23 @@ class GuestView:
 
 
 def _run(argv, timeout=60):
+    """Run a host command (virsh). A command that cannot be started at all
+    (not installed, not executable) or that hangs is a SyncError naming the
+    command and the cause, which every CLI built on this module logs and
+    exits on, rather than a traceback a journal reader has to decode."""
     env = {**os.environ, "LC_ALL": "C"}
-    return subprocess.run(argv, capture_output=True, text=True, env=env,
-                          timeout=timeout)
+    command = " ".join(argv)
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, env=env,
+                              timeout=timeout)
+    except FileNotFoundError:
+        raise SyncError(f"{command} failed: {argv[0]} is not installed on this "
+                        "host (not found on PATH)") from None
+    except OSError as exc:
+        raise SyncError(f"{command} failed: {argv[0]} cannot be run "
+                        f"({exc.strerror or exc})") from None
+    except subprocess.TimeoutExpired:
+        raise SyncError(f"{command} did not answer within {timeout:g} s") from None
 
 
 def domain_state() -> str:
