@@ -262,7 +262,6 @@ def install_desk_agent(drivers_dir: Path):
     return published
 
 
-
 def _pip(args: list[str], what: str) -> None:
     """Run pip on THIS host, and fail loudly with its own diagnostic."""
     proc = subprocess.run([sys.executable, "-m", "pip", *args],

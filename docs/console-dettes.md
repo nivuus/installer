@@ -1148,6 +1148,10 @@ en anglais en corrigeant son réveil à froid (voir
 `docs/claude/host-stability-incidents.md`) ; il ne porte plus l'exemption.
 Restent quatorze fichiers.
 
+`console/guest/winget_payload.py` porte le marqueur depuis le 2026-11-30 : le
+commentaire français daté de l'épinglage de winget y a été déplacé tel quel
+au découpage de `fetch_payload.py` (CI-1). Même dette, un fichier de plus.
+
 **Ce qui reste dû :** la traduction. Elle n'a pas été faite ici parce que ces
 commentaires portent des **mesures** — des dates, des versions, des observations
 faites sur cette machine (« `fuser` ne voit PAS les process conteneurisés,
