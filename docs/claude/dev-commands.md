@@ -40,7 +40,8 @@ python3 console/guest/retro_sync.py   # retrogaming (OPTIONAL): replay
 # backend), `retro identite` prints it, and the durable witness gained a
 # `package=` key between `emulation_root=` and `report:`. That key is written by
 # BOTH writers - Write-RetroStatus (retro-status.ps1) and format_witness
-# (retro_sync.py) - and test_windows_guest_retro_sync.py compares the two key
+# (retro_sync_witness.py, re-exported by retro_sync.py) - and
+# test_windows_guest_retro_sync.py compares the two key
 # lists, so renaming it on one side alone fails a test. The host reference is
 # read from the wheel's METADATA (never its filename: pip escapes the `+` to
 # `_`) at /var/lib/nivuus/guest/payload/retro/wheels/. No reference wheel is NOT
