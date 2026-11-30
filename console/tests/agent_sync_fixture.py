@@ -19,6 +19,9 @@ WORK = pathlib.Path(tempfile.mkdtemp(prefix="agent-sync-"))
 os.environ["NIVUUS_DESK_AGENT_DIR"] = str(WORK / "desk-agent")
 os.environ["NIVUUS_PACKAGES_DIR"] = str(WORK / "packages")
 os.environ["NIVUUS_AGENT_SYNC_STATE"] = str(WORK / "state.json")
+# Never the host's /run/nivuus: the suites run as an ordinary user, and a
+# pass in progress on the machine running them must not defer theirs.
+os.environ["NIVUUS_AGENT_SYNC_LOCK"] = str(WORK / "run" / "agent-sync.lock")
 # No desk.env unless a suite writes one: the bundle is then the binary alone.
 os.environ["NIVUUS_DESK_ENV"] = str(WORK / "desk.env")
 

@@ -49,7 +49,8 @@ test:
 	          test_console_guest_ready_outdated \
 	          test_console_guest_secret_path \
 	          test_console_nvme_identity test_console_desk_agent \
-	          test_console_agent_sync test_console_agent_launcher \
+	          test_console_agent_sync test_console_agent_sync_lock \
+	          test_console_agent_launcher \
 	          test_console_share_heal \
 	          test_console_smartmontools_sync \
 	          test_console_guest_requirements \
