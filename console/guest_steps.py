@@ -54,6 +54,7 @@ GUEST_DIR = HERE / "guest"
 
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+import desk_agent  # noqa: E402
 import qemu_build  # noqa: E402
 # Re-exported: the identity helpers lived here first and the suites still
 # reach them through this module.
@@ -98,15 +99,20 @@ DOMAIN_NAME = "Windows"
 DISK_MODES = ("wipe", "rebuild")
 
 
-# The one payload file whose presence proves the CURRENT fetch_payload.py
-# ran, not merely that some payload/ tree exists. Mirrors that script's own
-# `dest = drivers_dir / "agent" / "agent.exe"` - copied, not imported (the
-# module docstring's rule). See payload_done() for why it is this file.
-PAYLOAD_WITNESS = Path("agent") / "agent.exe"
+# Where fetch_payload.py stages the desk agent inside the payload tree.
+# Mirrors that script's AGENT_DIRNAME - copied, not imported (the module
+# docstring's rule). See agent_staged() for what "staged" means.
+PAYLOAD_AGENT_DIR = Path("agent")
 
 
 def payload_witnesses() -> list[Path]:
-    """agent.exe plus the pinned installers, at their pinned names.
+    """The pinned installers, at their pinned names.
+
+    Their presence proves the CURRENT fetch_payload.py ran, not merely that
+    some payload/ tree exists: a tree staged before they were downloads, or
+    before a pin bump, does not carry these names. The desk agent is NOT a
+    witness any more - a console without desk has none - and is judged on
+    its own by agent_staged().
 
     guest/pinned_installers.py is imported lazily and on its own: the other
     guest/ modules import jinja2 at module scope, and this one must stay
@@ -116,8 +122,44 @@ def payload_witnesses() -> list[Path]:
         sys.path.insert(0, str(GUEST_DIR))
     import pinned_installers  # noqa: PLC0415
 
-    return [PAYLOAD_WITNESS] + [Path(pin.subdir) / pin.filename
-                                for pin in pinned_installers.PINNED]
+    return [Path(pin.subdir) / pin.filename for pin in pinned_installers.PINNED]
+
+
+def agent_staged(payload_dir: Path,
+                 published: Callable[[], object] | None = None) -> bool:
+    """Does the payload tree carry exactly the agent desk published NOW?
+
+    This is what makes the two packages converge whatever the order of their
+    updates: the agent is compared with desk's publication every time the
+    `payload` step is asked whether it is done, so a desk update that
+    republished the agent makes the step replay, and nothing kept inside the
+    console package can go stale.
+
+      * desk not installed  - staged means "no agent/ directory at all": one
+        left by an earlier run must be removed by fetch_payload.py.
+      * an agent published  - staged means agent.exe is there and the staged
+        manifest equals the published one byte for byte. fetch_payload.py
+        writes that manifest last, after verifying the copy, so its presence
+        vouches for the binary beside it.
+      * anything unusable (desk installed but nothing published, unreadable
+        manifest) - not staged: the step runs, and fetch_payload.py refuses
+        with the sentence that says what to do.
+    """
+    try:
+        agent = (published or desk_agent.published_agent)()
+    except desk_agent.DeskAgentError:
+        return False
+    staged_dir = payload_dir / PAYLOAD_AGENT_DIR
+    if agent is None:
+        return not staged_dir.exists()
+    try:
+        staged = (staged_dir / desk_agent.MANIFEST_NAME).read_bytes()
+    except OSError:
+        return False
+    return (staged == agent.manifest_bytes
+            and (staged_dir / desk_agent.BINARY_NAME).is_file())
+
+
 # The states in which the guest is already up, listed positively rather than
 # excluding "shut off". `in shutdown` and `crashed` are states to get OUT of,
 # not successes: read as "already started" they would leave a crashed guest
@@ -161,15 +203,11 @@ def domain_definition_on_disk(config_dir: str | Path = LIBVIRT_QEMU_CONFIG_DIR,
 DEFAULT_APOLLO_USER = "nivuus"
 DEFAULT_HOSTNAME = "NIVUUS-WIN"
 
-# The three secrets, mapped to the file guest/build.py expects to read them
-# from. build.py takes them as FILES and never on argv, so that they cannot
-# leak into ps output or shell history; this module honours that by pointing
+# The three secrets (SECRET_FILES, imported from console/guest_secrets.py
+# above), mapped to the file guest/build.py expects to read them from.
+# build.py takes them as FILES and never on argv, so that they cannot leak
+# into ps output or shell history; this module honours that by pointing
 # --key-file & co. at files it wrote in mode 0600.
-SECRET_FILES = {
-    "ltsc_key": "windows-ltsc.key",
-    "admin_password": "windows-admin.pass",
-    "apollo_password": "apollo-ui.pass",
-}
 
 # Bumped whenever the meaning of the fingerprint changes, so that stamps
 # written by an older version read as "rebuild" rather than as a match.
@@ -345,6 +383,15 @@ BUILD_INPUT_EXCLUDED = {
     "retro_sync.py": "runs on the host after the install, not in the image",
     # Operator tool for running one command in a live guest over WinRM.
     "winrm_exec.py": "operator tool, not staged into the image",
+    # Host-side, after provisioning: delivers later desk agent releases to a
+    # guest that already exists (with update-agent.ps1, staged on the
+    # Console share at run time, never into the image).
+    "agent_sync.py": "runs on the host after provisioning, not in the image",
+    "agent_sync_guest.py": "runs on the host after provisioning, not in the image",
+    # Host-side: restarts the guest's share services after a wake
+    # (share-heal.ps1 travels inline over WinRM, never into the image).
+    "share_heal.py": "runs on the host after provisioning, not in the image",
+    "share_heal_guest.py": "runs on the host after provisioning, not in the image",
 }
 
 
@@ -367,6 +414,9 @@ def package_inputs(guest_dir: str | Path = GUEST_DIR,
     # build.py imports it for the retro marker path, and a change there moves
     # where the retrogaming choice is read from.
     inputs["retro.py"] = _file_digest(Path(console_dir) / "retro.py")
+    # build.py and fetch_payload.py import it to find and check the desk
+    # agent: a change there moves what is accepted into the image.
+    inputs["desk_agent.py"] = _file_digest(Path(console_dir) / "desk_agent.py")
     return inputs
 
 
@@ -398,13 +448,14 @@ def _file_digest(path: Path) -> str:
         return "missing"
 
 
-# console/wizard.yaml's own default for the 'guest_workdir' answer.
-# Copied here for the same reason console/hooks/activate.py copies its own
-# literal of it (see that file's DEFAULT_GUEST_WORKDIR): a plain string from
-# a YAML file the packages engine reads, not something either hook can
-# import. install.py needs this SAME default to know where to place the
-# copy this module then expects to find under it.
-DEFAULT_GUEST_WORKDIR = "/var/lib/nivuus/guest"
+# console/wizard.yaml's own default for the 'guest_workdir' answer (a plain
+# string from a YAML file the packages engine reads, which no hook can
+# import; console/hooks/activate.py keeps its own literal of it). install.py
+# needs this SAME default to know where to place the copy this module then
+# expects to find under it. The literal lives in console/guest_secrets.py,
+# shared with every reader of the secrets this module writes under it, and
+# is re-exported from here.
+from guest_secrets import DEFAULT_GUEST_WORKDIR, SECRET_FILES  # noqa: E402, F401
 
 # The on-target copy's name, fixed rather than derived from the wizard's
 # answer: one convention both install.py (which creates it) and plan_steps
@@ -961,7 +1012,8 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
                chown: Callable[[str, int, int], None] | None = None,
                chmod: Callable[[str, int], None] | None = None,
                sleep: Callable[[float], None] | None = None,
-               definition_on_disk: Callable[[], bool] | None = None
+               definition_on_disk: Callable[[], bool] | None = None,
+               published_agent: Callable[[], object] | None = None
                ) -> list[Step]:
     """The six steps, in order, for this host's answers. Runs nothing.
 
@@ -1098,24 +1150,22 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
         # Shallow on purpose: fetch_payload.py is offline-first and cheap to
         # replay, so it re-verifies what is there far better than we could.
         #
-        # But shallow is not "anything at all". The witness is agent.exe
-        # SPECIFICALLY, and it is not an arbitrary pick: it is the newest
-        # thing fetch_payload.py places (it is copied out of the package
-        # itself, not downloaded - see guest/fetch_payload.py's
-        # PACKAGED_AGENT_EXE), so it is the one file an inherited payload/
-        # tree - one produced by an OLDER fetch_payload.py, on a host that
-        # has run this before - is guaranteed not to have. "Any file at all"
-        # accepted exactly that tree, skipped the step, and left step 40 of
-        # the provisioning with no agent to install: the void the packaging
-        # of agent.exe had just filled. Whatever ends up being the last
-        # payload piece added, this predicate must name it.
+        # But shallow is not "anything at all". Two things are named:
         #
-        # Which, since the NVIDIA driver and Apollo became downloads, means
-        # them too, by their PINNED file names: a payload staged before they
-        # were fetched carries agent.exe and neither installer (measured on
-        # the reference host 2026-10-08), and a pin bump leaves the old
-        # version's name. Either way the step must replay, or build.py stops
-        # at "offline payload incomplete" with nothing left to fetch them.
+        # The pinned NVIDIA and Apollo installers, by their PINNED file
+        # names: a payload staged before they were fetched carries neither
+        # (measured on the reference host 2026-10-08), and a pin bump leaves
+        # the old version's name. Either way the step must replay, or
+        # build.py stops at "offline payload incomplete" with nothing left
+        # to fetch them.
+        #
+        # The desk agent, against what desk published at THIS moment - see
+        # agent_staged(). It used to be a file inside this package, and the
+        # witness of this predicate; it is now desk's, read where desk
+        # publishes it, so a payload carrying an older agent (or one left
+        # from before desk was removed) is not done.
+        if not agent_staged(payload_dir, published_agent):
+            return False
         return all((payload_dir / rel).is_file() for rel in payload_witnesses())
 
     # ACCESS IS A PROPERTY OF THE ARTEFACTS - the workdir, the copied
@@ -1145,6 +1195,17 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
         _grant_qemu_access([source_iso, iso_out], qemu_owner(), chown)
         _grant_qemu_traverse(root, chmod)
 
+    def answer_iso_consumed() -> bool:
+        """Is the domain the steady-state one - defined, no install medium,
+        the right disk? Same reading as domain_defined()'s regime branch."""
+        xml = defined_xml()
+        if xml is None:
+            return False        # unreachable libvirtd proves nothing
+        if source_iso in xml or str(iso_out) in xml:
+            return False
+        return domain_matches_disk(xml, disk, pci_address_of=pci_address_of,
+                                   hw=hw)
+
     def build_done() -> bool:
         # THE GUARD IS TRAVERSED BEFORE THE SHORTCUT, not only inside
         # build_run(). Called only from there, it was skipped entirely
@@ -1166,7 +1227,15 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
         # precisely so this reaches an operator as one named line.
         refuse_implicit_wipe()
         if not iso_out.is_file():
-            return False
+            # THE ISO WAS CONSUMED, not lost: guest-ready-watch.py deletes
+            # it (it carries the product key and two passwords) right after
+            # redefining the domain without its install media. A media-less
+            # domain wired to this disk has no reader for an answer ISO, so
+            # there is nothing to build - rebuilding it here would put the
+            # secrets back on disk at every activation, for nobody. Anything
+            # else (no domain, a domain still carrying media, another disk)
+            # needs the ISO: build it.
+            return answer_iso_consumed()
         try:
             expected = fingerprint()
         except (GuestBuildError, OSError):

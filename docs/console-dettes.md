@@ -717,6 +717,15 @@ tienne **APRÈS** le provisionnement.
 préavis et sans message. Vu du canapé, les jeux ne se lancent plus ; il n'y a
 rien à lire, et le seul geste qui répare demande une console PowerShell.
 
+### Fixed on 2026-11-30 (cause established, host-side heal)
+
+Cause: a wake from S4 runs new `virtiofsd` processes, and the resumed
+`virtiofs.exe` never sends `FUSE_INIT` again (only its `Start()` does), so no
+session exists on the new daemon. Evidence and sources are in the docstring
+of `console/guest/share_heal.py`, which now restarts, after every wake and
+every 5 minutes, only the share services whose letter does not answer. The
+real fix (re-INIT on resume) belongs upstream in `virtiofs.exe`.
+
 ---
 
 ## C7 — L'invité tourne trois versions de provisionnement en retard, et rien ne le crie

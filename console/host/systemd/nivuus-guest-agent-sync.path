@@ -1,0 +1,14 @@
+[Unit]
+Description=Deliver a new desk agent to the Windows guest as soon as desk publishes it
+
+[Path]
+# desk writes the manifest LAST, by rename (hooks/agent_payload.py): its
+# arrival means the binary beside it is complete. The removal that precedes
+# it fires this unit too; agent_sync.py reads that window as "publication in
+# progress" and defers, and the timer catches up if the second event is
+# coalesced into the first run.
+PathChanged=/opt/nivuus/desk/agent/agent.manifest.json
+Unit=nivuus-guest-agent-sync.service
+
+[Install]
+WantedBy=paths.target
