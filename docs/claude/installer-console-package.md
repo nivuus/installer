@@ -195,8 +195,9 @@ things about it are easy to break:
   right after the media-less redefinition succeeds — its path is read from
   the domain's own XML before redefining, a failed deletion is remembered in
   the state file and keeps the timer running — and `guest_build_step.ImageBuild.build_done()`
-  reads "no ISO + media-less domain on the right disk" as done, so nothing
-  rebuilds it. `PROVISION_VERSION` was left at `B4`: the stage list did not
+  reads a media-less PERSISTENT definition (`dumpxml --inactive`) on the right
+  disk as done, ISO or not, so nothing rebuilds it - not even while the guest
+  still runs from its install boot (2026-11-30, see console-activate-lessons.md). `PROVISION_VERSION` was left at `B4`: the stage list did not
   move and a guest provisioned with an agent is identical.
 
 * **`run-agent.ps1` has one source, and agent_sync owns `C:\nivuus\agent`

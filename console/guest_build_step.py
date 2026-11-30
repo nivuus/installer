@@ -125,16 +125,20 @@ class ImageBuild:
         # run_steps() calls already_done() inside its classified region
         # precisely so this reaches an operator as one named line.
         self.refuse_implicit_wipe()
+        if self.answer_iso_consumed():
+            # A STEADY CONSOLE NEVER GETS AN ANSWER ISO, whatever else is on
+            # disk. guest-ready-watch.py deletes the ISO (it carries the
+            # product key and two passwords) right after redefining the
+            # domain without its install media; a media-less domain wired to
+            # this disk has no reader for one, so building it would only put
+            # the secrets back on disk, for nobody. Asked FIRST, not only
+            # when the file is absent: a leftover ISO with a stale
+            # fingerprint on a steady console is no reason to write a fresh
+            # one either. Anything else (no domain, a domain still carrying
+            # media, another disk) needs the ISO.
+            return True
         if not self.iso_out.is_file():
-            # THE ISO WAS CONSUMED, not lost: guest-ready-watch.py deletes
-            # it (it carries the product key and two passwords) right after
-            # redefining the domain without its install media. A media-less
-            # domain wired to this disk has no reader for an answer ISO, so
-            # there is nothing to build - rebuilding it here would put the
-            # secrets back on disk at every activation, for nobody. Anything
-            # else (no domain, a domain still carrying media, another disk)
-            # needs the ISO: build it.
-            return self.answer_iso_consumed()
+            return False
         try:
             expected = self.fingerprint()
         except (GuestBuildError, OSError):
