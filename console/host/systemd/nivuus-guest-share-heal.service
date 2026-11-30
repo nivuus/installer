@@ -9,3 +9,30 @@ Type=oneshot
 ExecStart=/usr/bin/python3 /opt/nivuus-packages/console/guest/share_heal.py
 # A probe is bounded at 2 min and a repair at 5 min by share_heal_guest.py.
 TimeoutStartSec=10min
+# Sandbox (audit 2026-11-16, N20). share_heal.py runs as root from the
+# package tree: virsh domstate/domid/dumpxml (AF_UNIX to libvirtd),
+# winrm_exec.py to the guest (pywinrm, AF_INET) with share-heal.ps1, reads
+# the admin password under /var/lib/nivuus/guest/secrets and writes its state
+# to /var/lib/nivuus. It writes nothing on the shares themselves: the repair
+# restarts the guest's own virtio-fs services.
+# Left out on purpose: MemoryDenyWriteExecute (pywinrm's NTLM goes through
+# cffi/cryptography), ProtectHome=yes (virsh as root reads
+# ~/.config/libvirt), CapabilityBoundingSet and SystemCallFilter (not
+# derivable from the scripts).
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
