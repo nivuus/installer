@@ -168,13 +168,65 @@ answer "explicit" for `guest_wipe_guard.requested_disk_mode()` and silenced the 
 **A HIBERNATED CONSOLE IS `shut off` — `domain_up()` cannot tell it from a
 machine that never booted (2026-08-28).** The whole energy strategy rests on S4
 (`vm-idle-shutdown.sh` runs `shutdown /h /f`), and `virsh start` *resumes* that
-session. So the `start` step's boot-key assist (12 `KEY_ENTER` past the LTSC
-"Press any key to boot from CD or DVD......" prompt) was one `virsh domstate`
-away from typing into a live desktop, and the activation unit re-runs at every
-boot until the stamp exists. The discriminant that does hold is **what the
-domain is wired to**: keys are sent only while it carries BOTH installation
-media — the shape the `define` step produces and `redefine_steady_state()`
-removes once the guest is provisioned.
+session. That is why the old boot-key assist was gated on the domain carrying
+both install media. Since 2026-11-30 (next entry) the `start` step sends no
+key at all, so the question is gone with it.
+
+**BOOT ONCE, NO KEYPRESS — never time a keystroke against firmware
+(incident 2026-11-30 ~20:20, C7 rebuild on the production console).** The
+`start` step used to send 12 `KEY_ENTER`, one a second, to answer the LTSC
+medium's "Press any key to boot from CD or DVD......". On a rebuild they
+missed it: the prompt timed out, OVMF fell back to its setup UI, and the
+remaining ENTERs opened its language menu; recovery was by hand. Why OVMF
+showed its UI instead of booting the old Windows still on the NVMe is in
+edk2's `OvmfPkg/Library/QemuBootOrderLib`: once QEMU passes a `bootorder`
+(any `<boot order>`), `BootOrderComplete()` drops and `PruneBootVariables()`
+**deletes** every PCI-rooted option it does not match, at every boot, and
+does so before BdsDxe reads `BootNext`. The cause was the keystroke itself,
+so the fix removes it:
+1. **`medium` step (`boot_medium.py`)**: a qcow2 overlay of the medium copy
+   in which the El Torito UEFI image (sector 536 on the LTSC medium, verified
+   byte-equal to `efi/microsoft/boot/efisys.bin` before writing) is replaced
+   by Microsoft's `efisys_noprompt.bin` from the same medium. Not a
+   remastered ISO: the medium is UDF-only (`xorriso -indev` sees README.TXT
+   alone) and `install.wim` is 4.3 GB. Not the copy patched in place: a
+   domain defined by an older version boots that copy with order 1.
+2. **Template**: NVMe `<boot order='1'/>` in both shapes, the overlay `2`.
+3. **`domain.py define`** then writes the fresh varstore itself
+   (`guest/boot_once.py`, python3-virt-firmware): the Secure Boot template +
+   `Boot0099` = `PciRoot(0x0)/Pci(0x1F,0x2)/Sata(unit,0xFFFF,0x0)` read back
+   from `virsh dumpxml --inactive`, + `BootNext=0x0099`. UEFI deletes
+   `BootNext` before using it, so Setup's reboots follow BootOrder: the disk.
+   The medium keeps order 2 because an unmatched PCI option would be pruned
+   before `BootNext` is read; it also lets a blank disk fall through to Setup.
+4. `DomainProbe.domain_defined()` counts the install shape as done only once
+   the varstore exists — a `define` whose seeding failed is replayed.
+**Bench, 2026-11-30, this host's OVMF 2025.02-8+deb13u1 (secboot code + MS
+varstore), a read-only copy of the real LTSC medium, an emulated NVMe whose
+ESP holds a signed loader (the rebuild shape)** — `console/tests/bench_boot_once.py`,
+which runs the package's own `build_boot_medium()` / `seed_varstore()`, passes
+with both Debian's QEMU and `/opt/qemu-anti-detection`: serial shows `BdsDxe:
+starting Boot0099 "Windows install medium" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x1,0xFFFF,0x0)`
+first, and after a QMP `system_reset` the NVMe option first. Left running with
+no key sent, the same first boot reaches the "Windows 11 Setup" window
+(within 7 min on the loaded host; the prompting medium answered by hand took
+4). With an unbootable disk, the reset falls through to the medium and Setup
+starts again — the residual below. Booting `cdboot_noprompt.efi` or
+`bootmgr.efi` straight from the UDF tree (OVMF exposes it as
+`VenMedia(C5BD4D42-...)`) does NOT work — they need the El Torito device —
+and a short-form `\efi\boot\bootx64.efi` path resolves to the El Torito FAT,
+i.e. the prompting `cdboot.efi`. `virt-aa-helper --dryrun` emits read rules
+for both the overlay and its backing file. **Unproven**: libvirt itself
+(accepting the pre-seeded varstore, DAC labelling of the backing file), the
+passthrough NVMe, the TPM, and Setup's own first reboot through to `ready`.
+**Named residuals**: (a) a host crash after the first boot but before Setup's
+first reboot leaves `BootNext` consumed, so a rebuild then boots the old
+Windows; (b) until `ready` redefines the domain without media, any boot where
+the disk does not boot re-enters unattended Setup (in wipe mode, a
+repartition) — the prompt used to block that; (c) why the twelve ENTERs
+missed on 2026-11-30 was never established, and no longer matters to this
+path. Do not deploy while an install is running: its old-shape domain names
+the raw copy, reads as half-defined, and `define` would refuse. Suite: `test_console_boot_once.py`.
 
 **THE 2026-08-28 IDENTITY FIX WAS ITSELF INERT IN PRODUCTION (found 2026-10-08).**
 `domain_defined()` checks the passthrough disk's PCI address against the

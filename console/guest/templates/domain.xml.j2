@@ -34,7 +34,7 @@
   <os>
     <type arch='x86_64' machine='pc-q35-9.2'>hvm</type>
     <loader readonly='yes' secure='yes' type='pflash' format='raw'>/usr/share/OVMF/OVMF_CODE_4M.secboot.fd</loader>
-    <nvram template='/usr/share/OVMF/OVMF_VARS_4M.ms.fd' templateFormat='raw' format='raw'>{{ nvram_path }}</nvram>
+    <nvram template='{{ nvram_template }}' templateFormat='raw' format='raw'>{{ nvram_path }}</nvram>
 {%- if smbios %}
     <smbios mode='sysinfo'/>
 {%- endif %}
@@ -110,20 +110,26 @@
 
          TWO media, never one. The ISO build.py produces is NOT bootable: it
          carries the answer file and the offline payload, which Windows Setup
-         reads once it has ALREADY booted from the official Windows medium.
-         That is why only the Windows medium takes a boot order, and why the
-         NVMe hostdev below gives its own up while these are attached - a
-         single-drive install domain boots straight into a blank NVMe and
-         Setup never starts.
+         reads once it has ALREADY booted from the Windows medium.
 
-         Form copied verbatim from templates/domain-test.xml.j2 (bus, targets,
-         readonly, boot order): that one has driven real installations. -->
+         The Windows medium is the qcow2 overlay console/boot_medium.py builds
+         over the medium copy: same bytes, except that its UEFI El Torito
+         image is Microsoft's efisys_noprompt.bin, so it boots Setup without
+         "Press any key to boot from CD or DVD". libvirt reads the overlay's
+         backing file (and its raw format) from the qcow2 header.
+
+         Boot order: the NVMe first, this medium second. The FIRST boot goes
+         to the medium anyway, through the one-shot BootNext domain.py seeds
+         into the fresh varstore (guest/boot_once.py); every later boot -
+         Setup's own reboots included - takes the NVMe. The medium keeps an
+         order so OVMF does not prune the seeded boot option (see
+         boot_once.py), and so a blank disk still falls through to Setup. -->
     <disk type='file' device='cdrom'>
-      <driver name='qemu' type='raw'/>
+      <driver name='qemu' type='qcow2'/>
       <source file='{{ install_media.windows_iso }}'/>
       <target dev='sdb' bus='sata'/>
       <readonly/>
-      <boot order='1'/>
+      <boot order='2'/>
     </disk>
     <disk type='file' device='cdrom'>
       <driver name='qemu' type='raw'/>
@@ -163,16 +169,11 @@
       <source>
         <address domain='{{ nvme.domain }}' bus='{{ nvme.bus }}' slot='{{ nvme.slot }}' function='{{ nvme.function }}'/>
       </source>
-{#- Steady state only: the NVMe is what boots. While the install media are
-    attached the Windows medium takes this order instead, exactly as
-    domain-test.xml.j2 does - its system disk carries no boot element either.
-    Windows Setup writes its own UEFI boot entry, so the guest still comes
-    back on the NVMe at every reboot of the install. A Jinja comment, not an
-    XML one: this explains an ABSENCE in the install domain, which is a
-    template concern and has no business in every emitted steady-state XML. #}
-{%- if not install_media %}
+{#- The NVMe boots first in BOTH shapes. In the install domain the first
+    boot is redirected once to the medium by the varstore's BootNext (see
+    guest/boot_once.py); Setup's reboots then land here, on the system it
+    is installing. #}
       <boot order='1'/>
-{%- endif %}
     </hostdev>
 {%- for fn in gpu_functions %}
     <hostdev mode='subsystem' type='pci' managed='yes'>

@@ -294,8 +294,9 @@ def run_steps(step_list, emit_fn=emit) -> None:
     Raises ActivationFailure with an already-classified message on the
     first failure - a failure of already_done() included, not only of
     run(). Stopping there is correct, not merely convenient:
-    guest_steps.plan_steps() orders the six steps so each depends on the
-    one before it (secrets -> payload -> build -> qemu -> define -> start).
+    guest_steps.plan_steps() orders the seven steps so each depends on the
+    one before it (secrets -> payload -> build -> qemu -> medium -> define
+    -> start).
     """
     count = len(step_list) or 1
     for index, step in enumerate(step_list):

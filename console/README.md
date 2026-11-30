@@ -10,7 +10,7 @@ enough for anyone.
 |---|---|
 | `resolve` | Read-only. Derives `vfio-pci.ids` from the discrete GPU's PCI slot and the dedicated NVMe, `nohz_full` from the CPU topology, and the hugepage budget from host RAM. **Refuses**, with a reason, a machine with no discrete GPU or no properly isolated NVMe. |
 | `install` | Places files on the target — exactly the list below, no more. |
-| `activate` | Arms four of the eight systemd units `install` placed (the two wake sockets, the idle-shutdown timer, the guest-readiness timer) with a symlink into their `.wants/` directory, then reloads systemd and starts them, and reloads libvirtd's AppArmor profile so it picks up the rule `install` placed for the anti-detection QEMU. Then runs six steps to build and start the Windows guest — write the three secrets, fetch the offline payload, build the unattended ISO, build the anti-detection QEMU the domain names as its emulator (`host/qemu-anti-detection/`, skipped once its stamp matches the vendored patch), define the libvirt domain with both install media, and issue one `virsh start` — each skippable when its own observation says it is already done. It **returns as soon as the VM has been told to start**; Windows Setup itself runs unattended for up to an hour afterwards, and only `nivuus-guest-ready.timer` says how it went. See below. |
+| `activate` | Arms four of the eight systemd units `install` placed (the two wake sockets, the idle-shutdown timer, the guest-readiness timer) with a symlink into their `.wants/` directory, then reloads systemd and starts them, and reloads libvirtd's AppArmor profile so it picks up the rule `install` placed for the anti-detection QEMU. Then runs seven steps to build and start the Windows guest — write the three secrets, fetch the offline payload, build the unattended ISO, build the anti-detection QEMU the domain names as its emulator (`host/qemu-anti-detection/`, skipped once its stamp matches the vendored patch), build the no-prompt boot overlay of the Windows medium, define the libvirt domain with both install media (its varstore armed to boot the medium once), and issue one `virsh start` — each skippable when its own observation says it is already done. It **returns as soon as the VM has been told to start**; Windows Setup itself runs unattended for up to an hour afterwards, and only `nivuus-guest-ready.timer` says how it went. See below. |
 
 ## What `install` actually deploys
 
@@ -75,7 +75,7 @@ installer's own systemd from a target root would be the wrong machine.
 The libvirt hooks, the wake path, and the host scripts are all wired and
 armed — with the host-specific constants listed under **Limites connues**
 below. Beyond arming the four units above, `activate` runs
-`console/guest_steps.py`'s five steps in order, each guarded by its own
+`console/guest_steps.py`'s seven steps in order (the list below omits `qemu`, described elsewhere), each guarded by its own
 `already_done()` predicate so a re-run after a partial failure only replays
 what did not finish:
 
@@ -102,12 +102,20 @@ what did not finish:
 3. **build** — `guest/build.py` renders the unattended ISO (answer file +
    payload), fingerprinted (medium identity, payload tree, answers, package
    code) so any change — not just a date — forces a rebuild.
-4. **define** — `guest/domain.py define` declares the libvirt domain with
-   **both** install media attached: the official Windows medium (the one
-   that boots) and the ISO `build` just produced (the answer/payload medium
-   Setup reads once running — not itself bootable). `--replace` is added
-   only when a domain is already defined, never blindly.
-5. **start** — one `virsh start Windows`.
+4. **medium** — `boot_medium.py` builds `windows-boot.qcow2`, a qcow2
+   overlay of the medium copy in which the UEFI El Torito image is
+   Microsoft's own `efi/microsoft/boot/efisys_noprompt.bin`: the medium then
+   boots Setup without "Press any key to boot from CD or DVD".
+5. **define** — `guest/domain.py define` declares the libvirt domain with
+   **both** install media attached: that overlay (the one that boots) and
+   the ISO `build` just produced (the answer/payload medium Setup reads once
+   running — not itself bootable). The NVMe has boot order 1, the medium 2;
+   right after `virsh define`, `guest/boot_once.py` writes the fresh
+   varstore with a UEFI `BootNext` to the medium, so the **first** boot —
+   and only it — enters Setup, and every later boot (Setup's reboots
+   included) takes the disk. `--replace` is added only when a domain is
+   already defined, never blindly.
+6. **start** — one `virsh start Windows`. No keystroke is ever sent.
 
 **`activate` returns as soon as `start` succeeds — it does not wait for
 Windows Setup to finish.** That install runs unattended for up to an hour.

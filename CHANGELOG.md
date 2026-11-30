@@ -33,6 +33,11 @@ Historique des versions et modifications de Nivuus.
   pré-requis manquant est refusé au wizard plutôt qu'en cours d'installation.
 
 ### Corrigé
+- Console : l'installation de Windows démarre sans aucune touche. Le support
+  d'installation est servi au premier démarrage seulement, sans l'invite
+  « Press any key to boot from CD or DVD », puis la machine démarre sur son
+  disque. Les douze appuis sur Entrée envoyés au jugé sont supprimés : le
+  30/11 ils avaient manqué l'invite et ouvert les menus du micrologiciel.
 - Moteur d'installation : `--stop-after plan` fait un vrai essai à blanc
   (détection du matériel, planification des packages, disque cible intact).
   La documentation présentait `--stop-after partition` comme un essai « sans

@@ -77,12 +77,12 @@ try:
           {c.find("target").get("dev"): c.find("source").get("file")
            for c in _mcd},
           {"sdb": "/m/officiel.iso", "sdc": "/v/reponses.iso"})
-    check("argv -> XML : un seul ordre d amorcage",
-          _out.count("<boot order="), 1)
-    check("argv -> XML : et il porte sur le media Windows, pas sur les reponses",
-          [c.find("source").get("file")
+    check("argv -> XML: two boot orders (NVMe 1, medium 2)",
+          _out.count("<boot order="), 2)
+    check("argv -> XML: the medium, not the answers, carries order 2",
+          [(c.find("source").get("file"), c.find("boot").get("order"))
            for c in _mcd if c.find("boot") is not None],
-          ["/m/officiel.iso"])
+          [("/m/officiel.iso", "2")])
 
     # Le meme main(), sans drapeau, rend le domaine de regime.
     _rc2, _out2 = _main_xml(["domain.py", "xml"])
