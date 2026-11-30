@@ -32,6 +32,7 @@ package author builds against:
 | `host/vm-idle-shutdown.sh` | `/usr/local/sbin/vm-idle-shutdown.sh` |
 | `host/winvm` | `/usr/local/bin/winvm` |
 | `host/guest-ready-watch.py` | `/usr/local/sbin/guest-ready-watch.py` |
+| `host/guest_ready_{domain,marker,media,package}.py` — the modules it imports (0644) | `/usr/local/sbin/` |
 | `vm-trigger-47984.socket` + `.service`, `vm-trigger-47989.socket` + `.service`, `vm-idle-shutdown.service` + `.timer`, `nivuus-guest-ready.service` + `.timer` (8 units) | `/etc/systemd/system/` |
 | the shared no-start-limit drop-in, copied twice | `/etc/systemd/system/vm-trigger-{47984,47989}.service.d/no-start-limit.conf` |
 | the retrogaming answer | `/etc/nivuus/retro.json` |

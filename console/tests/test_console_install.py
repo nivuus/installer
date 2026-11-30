@@ -14,6 +14,7 @@ Permission denied" and no DENIED line in dmesg.
 
 Run: python3 console/tests/test_console_install.py
 """
+import ast
 import configparser
 import json
 import os
@@ -208,6 +209,56 @@ with tempfile.TemporaryDirectory() as tmp:
                   f"fichier absent: {exc.filename}", "fichiers presents")
             continue
         check(f"{dest} est bien la copie de host/{src}", same, True)
+
+    # guest-ready-watch.py imports the guest_ready_* modules beside it. A
+    # module the hook forgets is an ImportError at every tick of
+    # nivuus-guest-ready.timer, and nothing above would see it: presence and
+    # bytes are only checked for files someone remembered to list. So the
+    # set is DERIVED from the entry's own imports (transitively, any import
+    # naming a file of console/host/), each must land byte for byte, as data
+    # (0644), and the INSTALLED entry must then import in a fresh,
+    # isolated interpreter that has never seen this repository.
+    host_dir = CONSOLE / "host"
+    pending, siblings = ["guest-ready-watch.py"], set()
+    while pending:
+        tree = ast.parse((host_dir / pending.pop()).read_text())
+        for node in ast.walk(tree):
+            names = ([node.module] if isinstance(node, ast.ImportFrom)
+                     else [a.name for a in node.names]
+                     if isinstance(node, ast.Import) else [])
+            for name in names:
+                rel = f"{name}.py"
+                if (host_dir / rel).is_file() and rel not in siblings:
+                    siblings.add(rel)
+                    pending.append(rel)
+    check("guest-ready-watch.py imports its guest_ready_* modules",
+          sorted(siblings), ["guest_ready_domain.py", "guest_ready_marker.py",
+                             "guest_ready_media.py", "guest_ready_package.py"])
+    for rel in sorted(siblings):
+        target = root / "usr/local/sbin" / rel
+        check(f"usr/local/sbin/{rel} est bien la copie de host/{rel}",
+              target.is_file() and target.read_bytes()
+              == (host_dir / rel).read_bytes(), True)
+        if target.is_file():
+            check(f"usr/local/sbin/{rel} est une donnee (0644)",
+                  oct(target.stat().st_mode & 0o777), "0o644")
+    probe = (
+        "import importlib.util, sys\n"
+        "spec = importlib.util.spec_from_file_location('w', sys.argv[1])\n"
+        "w = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(w)\n"
+        "print(sorted(m.__file__ for n, m in sys.modules.items()\n"
+        "             if n.startswith('guest_ready_')))\n")
+    entry = root / "usr/local/sbin/guest-ready-watch.py"
+    with tempfile.TemporaryDirectory() as elsewhere:
+        ran = subprocess.run([sys.executable, "-I", "-B", "-c", probe, str(entry)],
+                             capture_output=True, text=True, cwd=elsewhere)
+    check("le guest-ready-watch.py installe s importe tout seul",
+          (ran.returncode, ran.stderr.strip().splitlines()[-1:]), (0, []))
+    check("ses modules viennent de la copie installee, pas du depot",
+          ran.stdout.strip(),
+          str(sorted(os.path.realpath(root / "usr/local/sbin" / rel)
+                     for rel in siblings)))
 
     # Units are data, not programs. Mode is not asserted - only presence -
     # because a unit with the execute bit still works; what must not happen

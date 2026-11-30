@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
-# policy: allow-long-file - ruled 2026-09-05, reason below.
-# This marker is the escape hatch the socle PROVIDES, and it requires a
-# written reason: it is a named, dated exception, not the control being
-# lowered. The real split is tracked in docs/console-dettes.md under
-# CI-1.
-# 538 lines when ruled; 776 on 2026-11-30, after the guest-state parsing
-# moved OUT to console/guest/provision_state.py and the OUTDATED state came
-# in - the exception has grown, which is what CI-1 records. The readiness
-# classification and the steady-state redefinition, which must be read
-# together: the timer only stops once that redefinition has ACTUALLY
-# succeeded.
+# The program of nivuus-guest-ready.service. It keeps the decision - the
+# classification, its persisted state and main(), where the
+# timer only stops once the media-less redefinition has ACTUALLY succeeded -
+# and imports the probes from the guest_ready_* modules installed beside it
+# (console/hooks/install.py, HOST_MODULES): guest_ready_domain (libvirt and
+# the neighbour table), guest_ready_marker (WinRM reads of the guest),
+# guest_ready_media (the install media) and guest_ready_package (the package
+# tree read at run time). Every public name they define is re-exported here.
 
 """Classify the Windows guest's provisioning state and log it to the journal.
 
@@ -36,7 +33,8 @@ the same tool console/guest/testdomain.py's _marker_present() already uses
 for the identical reason - and checks its version, never its mere
 presence: a rebuild boots a disk that can still carry the PREVIOUS run's
 marker, so presence alone would declare a console ready before its own
-installation had begun. See marker_says_ready() and read_marker() below.
+installation had begun. See marker_says_ready() and read_marker() in
+guest_ready_marker.py.
 
 Four states, not three, because "not started" and "installation en cours"
 call for opposite operator reactions (go look at the libvirt hooks, versus
@@ -126,66 +124,47 @@ from __future__ import annotations
 
 import json
 import os
-import re
-import socket
 import subprocess
 import sys
 import time
-import xml.etree.ElementTree as ElementTree
 
-VM_NAME = "Windows"
-WINRM_PORT = 5985
-PORT_PROBE_TIMEOUT_S = 3
+# Executed as /usr/local/sbin/guest-ready-watch.py, this file's directory is
+# already sys.path[0]; loaded by path (importlib, as the suites do), it is not.
+# The guest_ready_* modules sit beside it in both cases.
+_HERE = os.path.dirname(os.path.realpath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 
-# The provisioning marker's path in the guest, and the tool used to read it
-# over WinRM. Same file 99-marker.ps1 writes, same tool testdomain.py's
-# _marker_present() already uses for the same reason - see the module
-# docstring.
-MARKER_PATH = r"C:\nivuus\state\PROVISION.done"
+from guest_ready_domain import (  # noqa: E402
+    PORT_PROBE_TIMEOUT_S, VM_NAME, WINRM_PORT, find_guest_ip, probe_port,
+    query_domstate, query_dumpxml, query_neigh)
+from guest_ready_marker import (  # noqa: E402
+    _WINRM_CLIENT_FAILURE_PREFIXES, _WINRM_UNREACHABLE_PREFIXES, AUTH_REFUSED,
+    FAILURE_NAME, MARKER_PATH, PROTOCOL_ERROR, STATE_DIR_GUEST, WINRM_EXEC,
+    WinrmClientFailure, marker_says_ready, read_marker,
+    read_provisioning_state, provisioning_failure)
+from guest_ready_media import (  # noqa: E402
+    ANSWER_ISO_NAME, answer_iso_paths, carries_no_install_media,
+    outdated_version, redefine_steady_state, remove_answer_iso)
+from guest_ready_package import (  # noqa: E402
+    DOMAIN_PY, expected_provision_version, guest_module)
 
-# What run-all.ps1 leaves next to it (provision.started, PROVISION.failed,
-# the per-stage *.done stamps) is read and parsed by
-# console/guest/provision_state.py. See provisioning_failure().
-STATE_DIR_GUEST = r"C:\nivuus\state"
-FAILURE_NAME = "PROVISION.failed"
-WINRM_EXEC = "/opt/nivuus-packages/console/guest/winrm_exec.py"
-
-# The password winrm_exec.py needs is the one console/guest_steps.py's
-# 'secrets' step ALREADY wrote. winrm_exec.py's own default IS that file
-# (console/guest_secrets.py, the single source of the path), so this script
-# names no password file at all: a copy here could only drift from it.
-
-# Hardcoded, English, literal strings winrm_exec.py itself prints on stderr
-# when it could not even reach the guest to run the command - as opposed to
-# the remote command's OWN (locale-dependent, unpredictable) error text when
-# WinRM answered but the marker file does not exist. read_marker() below
-# tells the two apart by these prefixes, never by return code: winrm_exec.py
-# returns 1 in both cases (a "file not found" `type` also exits 1), so the
-# return code alone cannot distinguish them - only these fixed messages can.
-_WINRM_UNREACHABLE_PREFIXES = (
-    "error: cannot reach guest",
-    "error: password file not found",
-)
-
-# The client DID reach the guest but could not run the command. Copies of
-# winrm_exec.py's AUTH_PREFIX / PROTOCOL_PREFIX (this script runs standalone,
-# see DOMAIN_PY), pinned against them by test_console_guest_ready.py.
-AUTH_REFUSED = "authentication"
-PROTOCOL_ERROR = "protocol"
-_WINRM_CLIENT_FAILURE_PREFIXES = {
-    "error: guest rejected the credentials": AUTH_REFUSED,
-    "error: WinRM protocol error": PROTOCOL_ERROR,
-}
-
-
-class WinrmClientFailure:
-    """read_marker()'s answer when WinRM was reached but refused the command
-    (wrong password, protocol error): neither "unreachable" (None) nor "the
-    guest answered" (a string), and named in the journal as what it is."""
-
-    def __init__(self, cause: str, detail: str):
-        self.cause = cause
-        self.detail = detail
+# Re-exported: the suites and the docs reach these names on this module.
+__all__ = [
+    "PORT_PROBE_TIMEOUT_S", "VM_NAME", "WINRM_PORT", "find_guest_ip",
+    "probe_port", "query_domstate", "query_dumpxml", "query_neigh",
+    "_WINRM_CLIENT_FAILURE_PREFIXES", "_WINRM_UNREACHABLE_PREFIXES",
+    "AUTH_REFUSED", "FAILURE_NAME", "MARKER_PATH", "PROTOCOL_ERROR",
+    "STATE_DIR_GUEST", "WINRM_EXEC", "WinrmClientFailure", "marker_says_ready",
+    "read_marker", "read_provisioning_state", "provisioning_failure",
+    "ANSWER_ISO_NAME", "answer_iso_paths", "carries_no_install_media",
+    "outdated_version", "redefine_steady_state", "remove_answer_iso",
+    "DOMAIN_PY", "expected_provision_version", "guest_module",
+    "INSTALL_TIMEOUT_S", "FAILED_RECHECK_S", "STATE_DIR", "STATE_PATH",
+    "NOT_STARTED", "INSTALLING", "FAILED", "READY", "OUTDATED",
+    "TERMINAL_STATES", "classify", "load_state", "save_state", "stop_self",
+    "main",
+]
 
 # "a reasonable delay" per the task this script implements: long enough
 # that a normal unattended LTSC install (including the reboots driver
@@ -203,14 +182,6 @@ FAILED_RECHECK_S = 30 * 60
 STATE_DIR = "/var/lib/nivuus"
 STATE_PATH = os.path.join(STATE_DIR, "guest-ready-state.json")
 
-# installer/packages/discovery.py's PACKAGES_DIR default, plus this
-# package's own name (console/nivuus-package.yaml). Copied, not imported:
-# this script is deployed standalone under /usr/local/sbin/, the same
-# reason handle-vm-start.sh and vm-idle-shutdown.sh do not import from
-# console/. apply_packages() copies the whole package tree there once, at
-# install time, and never removes it - so guest/domain.py is reliably at
-# this path on any machine where this script itself is running.
-DOMAIN_PY = "/opt/nivuus-packages/console/guest/domain.py"
 
 NOT_STARTED = "not_started"
 INSTALLING = "installing"
@@ -218,14 +189,6 @@ FAILED = "failed"
 READY = "ready"
 OUTDATED = "outdated"
 TERMINAL_STATES = frozenset({FAILED, READY, OUTDATED})
-
-_IPV4_RE = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
-# Both single and double quotes are tolerated even though every real sample
-# measured on this host used single quotes (virsh dumpxml AND the Step-2
-# test double agree) - a defensive margin against a libvirt version that
-# quotes XML attributes differently costs nothing here.
-_MAC_RE = re.compile(r"mac address=['\"]([0-9a-fA-F:]+)['\"]")
-_BRIDGE_RE = re.compile(r"source bridge=['\"]([^'\"]+)['\"]")
 
 
 def classify(*, domstate: str, ready: bool, elapsed_s: float,
@@ -250,216 +213,6 @@ def classify(*, domstate: str, ready: bool, elapsed_s: float,
     return INSTALLING
 
 
-def query_domstate(vm_name: str = VM_NAME, run=subprocess.run) -> str:
-    """The domain's state, or "" when libvirt cannot answer.
-
-    LC_ALL=C keeps the state string in English ('shut off', 'running');
-    "" (never a real state string) is what an unreachable libvirtd and an
-    absent domain both look like, and classify() treats both as
-    NOT_STARTED - there is nothing here to distinguish them by, and both
-    call for the same operator reaction (go look at the hooks/libvirtd).
-    """
-    proc = run(["virsh", "domstate", vm_name], capture_output=True,
-               text=True, env=dict(os.environ, LC_ALL="C", LANG="C"))
-    if proc.returncode != 0:
-        return ""
-    return (proc.stdout or "").strip()
-
-
-def query_dumpxml(vm_name: str = VM_NAME, run=subprocess.run) -> str:
-    """The domain's XML, or "" when libvirt cannot answer - same convention
-    as query_domstate()."""
-    proc = run(["virsh", "dumpxml", vm_name], capture_output=True, text=True,
-               env=dict(os.environ, LC_ALL="C", LANG="C"))
-    if proc.returncode != 0:
-        return ""
-    return proc.stdout or ""
-
-
-def query_neigh(bridge: str, run=subprocess.run) -> str:
-    """Raw `ip neigh show dev <bridge>` output, or "" on failure.
-
-    NOTE the measured format gotcha: with the `dev <bridge>` filter applied,
-    iproute2 OMITS the `dev <bridge>` token from each line (it is redundant
-    once filtered) - only the unfiltered `ip neigh show` includes it. Both
-    were measured on this host (iproute2-6.15.0) for Task 1's Step 1. The
-    parser in find_guest_ip() below never assumes that token is present.
-    """
-    proc = run(["ip", "neigh", "show", "dev", bridge], capture_output=True,
-               text=True, env=dict(os.environ, LC_ALL="C", LANG="C"))
-    if proc.returncode != 0:
-        return ""
-    return proc.stdout or ""
-
-
-def find_guest_ip(vm_name: str = VM_NAME, run=subprocess.run,
-                  dumpxml=None, neigh=None) -> str | None:
-    """The guest's IPv4, found through the host's neighbour table rather
-    than through any of libvirt's own IP-discovery sources - see the module
-    docstring for why none of those (agent, lease, arp) can ever answer on
-    this topology, measured on the running production VM.
-
-    What DOES work, measured the same day: the domain XML declares its own
-    MAC address and bridge; the host's neighbour table on that bridge
-    associates the MAC with an IP once the guest has spoken at all (DHCP
-    request, gratuitous ARP, any traffic) - no libvirt network, no guest
-    agent channel, required. A MAC absent from the table means the guest
-    has not spoken yet, which is a state to report (see classify()), not an
-    error to raise - so this returns None, never raises, on every miss.
-
-    IPv6 neighbour entries carry the SAME MAC (link-local, always present
-    once a guest is up) and are deliberately skipped: returning one would
-    send the WinRM probe (see probe_port()) to an address the guest is not
-    listening on.
-
-    `dumpxml`/`neigh` are injected as bare callables - dumpxml() takes no
-    argument, neigh(bridge) takes the bridge name found in the XML - rather
-    than a `run=` shim, so tests can hand back literal strings without also
-    reimplementing subprocess.CompletedProcess. See
-    test_console_guest_ready.py.
-    """
-    dumpxml = dumpxml or (lambda: query_dumpxml(vm_name, run=run))
-    neigh = neigh or (lambda bridge: query_neigh(bridge, run=run))
-
-    xml = dumpxml() or ""
-    mac_match = _MAC_RE.search(xml)
-    bridge_match = _BRIDGE_RE.search(xml)
-    if not mac_match or not bridge_match:
-        return None
-    mac = mac_match.group(1).lower()
-    bridge = bridge_match.group(1)
-
-    table = neigh(bridge) or ""
-    for line in table.splitlines():
-        tokens = line.split()
-        if not tokens:
-            continue
-        ip = tokens[0]
-        if ":" in ip:
-            # IPv6 - never returned, see the docstring above.
-            continue
-        lower_tokens = [t.lower() for t in tokens]
-        if "lladdr" not in lower_tokens:
-            continue
-        lladdr_idx = lower_tokens.index("lladdr")
-        if lladdr_idx + 1 >= len(tokens):
-            continue
-        if lower_tokens[lladdr_idx + 1] == mac:
-            return ip
-    return None
-
-
-def probe_port(ip: str, port: int = WINRM_PORT,
-               timeout: float = PORT_PROBE_TIMEOUT_S) -> bool:
-    """A plain TCP connect - WinRM's own protocol is not spoken here, only
-    reachability. Used as a cheap pre-check before attempting the slower
-    WinRM session in read_marker(): since 00-bootstrap.ps1, a reachable
-    port only proves the guest is alive, never that it is done - see the
-    module docstring."""
-    try:
-        with socket.create_connection((ip, port), timeout=timeout):
-            return True
-    except OSError:
-        return False
-
-
-def marker_says_ready(marker_text: str, expected: str) -> bool:
-    """Pure, no I/O: true iff marker_text carries a WHOLE LINE reading
-    provision_version=<expected>.
-
-    Version-checked on purpose, per the module docstring - a rebuild boots
-    a disk that already holds the PREVIOUS run's marker, so presence alone
-    proves nothing about THIS run. An absent or empty marker_text (the
-    guest never wrote one, or read_marker() below could not reach it)
-    naturally contains no such line and returns False.
-
-    The match is anchored to a full line, not a bare substring: a plain
-    `"provision_version=B3" in text` would also match a marker carrying
-    "provision_version=B30" (B3 is a prefix of B30), which is exactly the
-    kind of false positive this whole check exists to rule out.
-    """
-    pattern = re.compile(
-        r"(?m)^provision_version=" + re.escape(expected) + r"\s*$")
-    return pattern.search(marker_text) is not None
-
-
-def read_marker(ip: str, run=subprocess.run) -> str | WinrmClientFailure | None:
-    """The provisioning marker's raw content, read over WinRM - or None
-    when WinRM itself could not be reached (connection failure, or a
-    missing GUEST_PASS_FILE), as opposed to "" (or any text without the
-    expected line) when WinRM DID answer but the marker is not there yet,
-    or not at the expected version - or a WinrmClientFailure when WinRM was
-    reached but refused the command. These are deliberately told apart:
-    "the guest has not spoken at all" and "it has spoken but is not done"
-    call for different journal lines - see main().
-
-    Same tool testdomain.py's _marker_present() already uses for the same
-    check: console/guest/winrm_exec.py, which reads its password from a
-    FILE (its own default, the one activate writes), never from argv - so
-    GUEST_IP is passed through the environment here too, never on the
-    command line.
-    """
-    return _winrm_read(ip, "cmd", f"type {MARKER_PATH}", run)
-
-
-def read_provisioning_state(ip: str, run=subprocess.run
-                            ) -> str | WinrmClientFailure | None:
-    """provision.started, PROVISION.failed and every *.done stamp in the
-    guest's state directory, as one "==name==" section each; same None /
-    WinrmClientFailure contract as read_marker(). The script and its
-    parser live in console/guest/provision_state.py."""
-    return _winrm_read(ip, "ps", _guest_module("provision_state").STATE_SCRIPT, run)
-
-
-def _winrm_read(ip: str, kind: str, command: str, run
-                ) -> str | WinrmClientFailure | None:
-    proc = run([sys.executable, WINRM_EXEC, kind, command],
-              capture_output=True, text=True,
-              env=dict(os.environ, GUEST_IP=ip, LC_ALL="C"))
-    stderr = getattr(proc, "stderr", "") or ""
-    if stderr.startswith(_WINRM_UNREACHABLE_PREFIXES):
-        return None
-    for prefix, cause in _WINRM_CLIENT_FAILURE_PREFIXES.items():
-        if stderr.startswith(prefix):
-            return WinrmClientFailure(cause, stderr.strip().splitlines()[0])
-    return getattr(proc, "stdout", "") or ""
-
-
-def provisioning_failure(state_text: str | None) -> dict | None:
-    """{"stage", "error", "failed"} from a CURRENT PROVISION.failed in
-    read_provisioning_state()'s output, or None - see
-    provision_state.current_failure() for what makes one stale."""
-    return _guest_module("provision_state").current_failure(state_text)
-
-
-def _guest_module(name: str):
-    """A module of console/guest/, imported at call time from the package
-    tree DOMAIN_PY names (this script is deployed standalone under
-    /usr/local/sbin, see expected_provision_version())."""
-    guest_dir = os.path.dirname(DOMAIN_PY)
-    if guest_dir not in sys.path:
-        sys.path.insert(0, guest_dir)
-    return __import__(name)
-
-
-def expected_provision_version() -> str:
-    """console/guest/payload.py's PROVISION_VERSION, read at call time, not
-    copied here - copying it would silently drift the day payload.py bumps
-    it for a new build.
-
-    Imported lazily, INSIDE this function rather than at module scope, same
-    convention and same reason as domain.py's own lazy HardwareError import
-    (see "the lesson that outlives the bug" in
-    docs/claude/console-activate-lessons.md): this script is
-    deployed standalone under /usr/local/sbin/, and a module-scope import
-    would make importing THIS FILE depend on guest/payload.py being on
-    sys.path even for callers that never reach READY. DOMAIN_PY already
-    names where apply_packages() puts the whole package tree - payload.py
-    sits right next to domain.py in that same directory.
-    """
-    return _guest_module("payload").PROVISION_VERSION
-
-
 def load_state(path: str = STATE_PATH) -> dict:
     """Whatever was recorded, or {} on any error - a missing/corrupt state
     file must read as "never seen this domain running before", never
@@ -478,121 +231,6 @@ def save_state(path: str, state: dict) -> None:
     with open(tmp, "w") as fh:
         json.dump(state, fh)
     os.replace(tmp, path)
-
-
-def redefine_steady_state(run=subprocess.run,
-                          python_bin: str | None = None) -> bool:
-    """Redefine the domain WITHOUT the two install media.
-
-    No --windows-iso/--unattend-iso: domain.py's own install_media() then
-    returns None, which is exactly what makes domain_xml() render the
-    steady-state definition instead of the install one - see domain.py's
-    own docstring on domain_xml(). --replace is unconditional here: by the
-    time this runs the domain is necessarily already defined (classify()
-    only reaches READY once domstate is 'running'), so guard_replace()
-    would refuse without it.
-
-    --keyed-varstore is ALSO unconditional, and just as necessary:
-    domain.py's guard_fresh_varstore() otherwise refuses ANY existing NVRAM
-    varstore, unconditionally on --replace - and by READY, the varstore at
-    domain.py's NVRAM_PATH always exists, because our own earlier `define
-    --windows-iso ... --unattend-iso ...` step is what created it. Without
-    this flag this call can never succeed even once: it would always hit
-    that guard, and the domain would carry its install media forever. See
-    guard_fresh_varstore()'s own docstring for why asserting this here -
-    and only here - is safe.
-
-    Returns whether the command succeeded; never raises. This is
-    best-effort housekeeping - if it fails, the classification already
-    reported above (and already saved) must not be undone by it, so a
-    failure here is logged by the caller, which must also NOT stop the
-    timer: see main()'s handling of the READY branch.
-    """
-    python_bin = python_bin or sys.executable or "python3"
-    proc = run([python_bin, DOMAIN_PY, "define", "--replace",
-               "--keyed-varstore"], capture_output=True, text=True)
-    return getattr(proc, "returncode", 1) == 0
-
-
-# guest_steps.py's own name for the answer ISO (`iso_out`, under the guest
-# workdir). Copied, not imported: this script runs standalone from
-# /usr/local/sbin. test_console_guest_ready.py pins it against the path
-# guest_steps.plan_steps() really hands to build.py.
-ANSWER_ISO_NAME = "nivuus-unattend.iso"
-
-
-def answer_iso_paths(domain_xml: str) -> list[str]:
-    """The answer ISO(s) the domain carries, read from its own definition.
-
-    The workdir is a wizard answer this script never receives; the domain's
-    XML is where the path actually used is written. Only a disk source named
-    ANSWER_ISO_NAME counts - never the Windows medium, never anything else
-    the domain happens to mount.
-    """
-    try:
-        root = ElementTree.fromstring(domain_xml)
-    except ElementTree.ParseError:
-        return []
-    paths = []
-    for source in root.iter("source"):
-        path = source.get("file") or ""
-        if os.path.basename(path) == ANSWER_ISO_NAME and path not in paths:
-            paths.append(path)
-    return paths
-
-
-def remove_answer_iso(paths: list[str], unlink=os.unlink) -> list[str]:
-    """Delete each answer ISO; return the paths that could NOT be removed.
-
-    Already gone counts as removed. The running qemu keeps the file open
-    until the guest powers off, which unlink does not disturb; the next
-    start reads the media-less definition and never looks for it.
-    """
-    remaining = []
-    for path in paths:
-        try:
-            unlink(path)
-        except FileNotFoundError:
-            continue
-        except OSError as exc:
-            print(f"guest-ready: could not delete the answer ISO {path}: "
-                  f"{exc.strerror or exc}", file=sys.stderr)
-            remaining.append(path)
-        else:
-            print(f"guest-ready: answer ISO deleted ({path}) - it carried "
-                  "the product key and two passwords, and the domain no "
-                  "longer reads it")
-    return remaining
-
-
-def carries_no_install_media(domain_xml: str) -> bool:
-    """True only for a definition that parses AND names no answer ISO.
-
-    "" is what query_dumpxml() returns when libvirt cannot answer, and an
-    unparseable definition proves nothing either: both read False, so a
-    doubt never lets a guest be declared outdated. The answer ISO is the
-    install shape's own mark: guest_steps' `define` attaches it with the
-    Windows medium, and redefine_steady_state() removes both."""
-    if not domain_xml.strip():
-        return False
-    try:
-        ElementTree.fromstring(domain_xml)
-    except ElementTree.ParseError:
-        return False
-    return not answer_iso_paths(domain_xml)
-
-
-def outdated_version(marker_text, expected: str, dumpxml_fn) -> str | None:
-    """The OLDER provision_version a finished guest carries, when no
-    installation can be in progress (see OUTDATED); else None.
-
-    A marker of another version on a domain that still carries its install
-    media is the normal state of a rebuild (the previous run's marker is
-    still on the disk until Setup wipes it), never an outdated guest."""
-    version = _guest_module("provision_state").marker_version(marker_text)
-    if version is None or version == expected:
-        return None
-    return version if carries_no_install_media(dumpxml_fn()) else None
 
 
 def stop_self(run=subprocess.run) -> None:

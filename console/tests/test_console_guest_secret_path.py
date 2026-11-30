@@ -93,7 +93,9 @@ check("build.py --apollo-password-file default", args.apollo_password_file,
 # --- no second copy of the path is left to drift --------------------------- #
 for rel in ("guest/winrm_exec.py", "guest/retro_sync.py",
             "guest/retro_sync_guest.py", "guest/build.py",
-            "host/winvm", "host/guest-ready-watch.py"):
+            "host/winvm", "host/guest-ready-watch.py",
+            "host/guest_ready_domain.py", "host/guest_ready_marker.py",
+            "host/guest_ready_media.py", "host/guest_ready_package.py"):
     text = (CONSOLE / rel).read_text()
     check(f"{rel} carries no literal of the old hand-made path",
           "/root/.config/nivuus/windows-admin.pass" in text, False)

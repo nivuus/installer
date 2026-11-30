@@ -97,6 +97,19 @@ HOST_SCRIPTS = [
     ("host/guest-ready-watch.py", "usr/local/sbin/guest-ready-watch.py"),
 ]
 
+# The modules guest-ready-watch.py imports, placed BESIDE it: executed from
+# /usr/local/sbin, its own directory is where Python looks for them, and a
+# missing one is an ImportError at every tick of nivuus-guest-ready.timer.
+# Libraries, not programs: mode 0644. Placed before HOST_SCRIPTS, so an update
+# never leaves a new entry point next to the previous modules.
+# test_console_install.py runs the installed copy to prove the set complete.
+HOST_MODULES = [
+    ("host/guest_ready_domain.py", "usr/local/sbin/guest_ready_domain.py"),
+    ("host/guest_ready_marker.py", "usr/local/sbin/guest_ready_marker.py"),
+    ("host/guest_ready_media.py", "usr/local/sbin/guest_ready_media.py"),
+    ("host/guest_ready_package.py", "usr/local/sbin/guest_ready_package.py"),
+]
+
 # Units are DATA, not programs: mode 0644. A unit file with the execute bit
 # still works, but the difference is how systemd's own packages ship them.
 UNITS = [
@@ -214,6 +227,8 @@ def main() -> int:
         place(os.path.join(HERE, src), under(dest))
 
     emit({"event": "progress", "pct": 50, "msg": "Deploiement des scripts hote"})
+    for src, dest in HOST_MODULES:
+        place(os.path.join(HERE, src), under(dest), mode=0o644)
     for src, dest in HOST_SCRIPTS:
         place(os.path.join(HERE, src), under(dest))
     for src, dest in APPARMOR_FILES:

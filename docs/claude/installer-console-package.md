@@ -294,6 +294,23 @@ things about it are easy to break:
   **A new module under `console/guest/` is classified in
   `console/guest_build_inputs.py`**: `BUILD_INPUT_FILES` if it shapes the
   image, `BUILD_INPUT_EXCLUDED` with its reason if not.
+
+* **Where the guest-ready watch lives (split 2026-11-30, closes CI-1 for
+  `guest-ready-watch.py`).** `console/host/guest-ready-watch.py` stays the
+  unit's entry point and keeps the decision: `classify()`, the state file,
+  `stop_self()` and `main()`, where the timer stops on READY only once the
+  media-less redefinition succeeded. It imports four modules beside it and
+  re-exports their names: `guest_ready_domain.py` (virsh, neighbour table,
+  TCP probe), `guest_ready_marker.py` (WinRM reads of the marker and the
+  state directory), `guest_ready_media.py` (redefinition, answer ISO,
+  OUTDATED test) and `guest_ready_package.py` (`DOMAIN_PY`, the package tree
+  read at run time). **They are installed beside it in `/usr/local/sbin/`
+  (`install.py`'s `HOST_MODULES`, mode 0644)**: a module left out of that
+  table is an ImportError at every timer tick. `test_console_install.py`
+  derives the set from the entry's imports and imports the installed copy in
+  an isolated interpreter; `test_console_host_files.py` refuses any
+  `host/*.py` no table places.
+
 * **Where the payload fetcher lives (split 2026-11-30, closes CI-1 for
   `fetch_payload.py`).** `console/guest/fetch_payload.py` keeps the CLI
   (`main()`), `plan_downloads()`, the desk-agent staging and the retro

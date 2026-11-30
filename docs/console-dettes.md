@@ -1094,8 +1094,9 @@ prédicats et exécutions — chaque prédicat reste dans le même module que le
 `run()` qu'il garde, avec son commentaire. `guest_steps.py` garde
 `plan_steps()` et réexporte tous les noms importés ailleurs. Carte des modules :
 `docs/claude/installer-console-package.md`, puce « Where the guest-build code
-lives ». Restent dus : `retro_sync.py`, `hardware.py`, `fetch_payload.py`,
-`guest-ready-watch.py`.
+lives ». Les quatre fichiers alors restants (`retro_sync.py`, `hardware.py`,
+`fetch_payload.py`, `guest-ready-watch.py`) ont été payés le même jour, voir
+les paragraphes suivants.
 
 **Payé pour `fetch_payload.py` le 2026-11-30** (668 lignes, marqueur
 `allow-long-file` retiré) : le téléchargement et son manifeste TOFU
@@ -1116,6 +1117,13 @@ découpage. Carte : puce « Where the payload fetcher lives ».
 `retro_sync_{paths,guest,witness,identity,steam}.py`, tous hôte seul
 (`BUILD_INPUT_EXCLUDED`, empreinte de l'ISO inchangée) et sous `allow-fr-file`
 (CI-3).
+
+**Payé pour `guest-ready-watch.py` le 2026-11-30** (778 lignes, marqueur
+retiré) : le script reste le point d'entrée de l'unité et garde la décision
+(`classify()`, l'état, `main()` et l'arrêt du minuteur) ; quatre modules
+`guest_ready_*` posés à côté de lui dans `/usr/local/sbin/` portent les
+sondes. Carte : `docs/claude/installer-console-package.md`, puce « Where the
+guest-ready watch lives ».
 
 ---
 
