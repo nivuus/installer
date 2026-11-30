@@ -251,8 +251,20 @@ things about it are easy to break:
   `activate`, so `nivuus update console` alone reaches an already provisioned
   guest) probes each share with real I/O once per domain id and every 5 min,
   and restarts only the dead ones. `share-heal.ps1` travels inline over WinRM
-  and must fit cmd.exe's 8191-character line (tested). Debt C6 in
-  `docs/console-dettes.md`.
+  on stdin (see the next bullet). Debt C6 in `docs/console-dettes.md`.
+
+* **No PowerShell script rides the guest's command line (2026-12-01).**
+  pywinrm's `run_ps` sends `powershell -encodedcommand <base64 UTF-16LE>`
+  through cmd.exe, capped at 8191 characters (~3 KB of script): the
+  2026-12-01 `retro_sync.py --reinstaller-le-paquet` lost the witness write
+  (28-line header + 11-line report, 8691 characters) with "The command line
+  is too long." and exited 2 before the BIOS/scan/Steam phases. `winrm_exec.py
+  ps` now sends a fixed bootstrap and feeds the script as base64 UTF-8 on the
+  command's stdin (WinRM Send, 64 KiB chunks), keeping the -Command exit rule
+  (last statement's `$?`) via a trailer; measured identical to `run_ps` on the
+  guest for exit codes and stdout. Every caller (Guest, agent_sync, share_heal,
+  guest_requirements, smartmontools, winvm, guest-ready) inherits it. `cmd`
+  mode is unchanged: its callers send fixed-shape lines (paths, digests).
 
 * **smartctl lives in the guest, because only the guest can read the console's
   NVMe (2026-11-30).** The disk is passed through and stays bound to vfio-pci on
