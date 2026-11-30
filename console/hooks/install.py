@@ -108,6 +108,7 @@ UNITS = [
     "nivuus-guest-agent-sync.service", "nivuus-guest-agent-sync.timer",
     "nivuus-guest-agent-sync.path",
     "nivuus-guest-share-heal.service", "nivuus-guest-share-heal.timer",
+    "nivuus-guest-smartmontools.service", "nivuus-guest-smartmontools.timer",
     "nivuus-guest-requirements.service", "nivuus-guest-requirements.timer",
 ]
 

@@ -30,6 +30,9 @@ try {
                 # temoin) et avant 35, dont les partages ne les concernent pas.
                 '33-winget.ps1', '34-gaming-services.ps1',
                 '35-shares.ps1',
+                # smartctl for the passed-through NVMe, whose SMART only the
+                # guest can read. Never fails provisioning.
+                '38-smartmontools.ps1',
                 '40-agent.ps1', '45-debloat.ps1', '50-power.ps1', '55-updates.ps1',
                 '99-marker.ps1')
     foreach ($stage in $stages) {

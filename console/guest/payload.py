@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MARKER_NAME = "PAYLOAD.id"
-PROVISION_VERSION = "B4"
+PROVISION_VERSION = "B5"
 TARGET_BUILD = "26100"
 
 
@@ -71,6 +71,10 @@ REQUIRED_BINARIES = [
     ("steam", "SteamSetup.exe", "Steam installer"),
     ("virtio/netkvm", "*.inf", "NetKVM virtio-net driver"),
     ("winfsp", "*.msi", "WinFsp installer (virtiofs depends on it)"),
+    # smartctl for the passed-through NVMe, which only the guest can read
+    # (see pinned_installers.py). Pinned, so required like the other two.
+    ("smartmontools", "smartmontools-*.win32-setup.exe",
+     "smartmontools installer (SMART of the passed-through NVMe)"),
     # winget and its x64 frameworks. Not optional and not behind a toggle:
     # Gaming Services is installed by default, LTSC ships no Store, and
     # winget's msstore source is the only client measured to reach it.
@@ -340,6 +344,9 @@ def verify_staged(dest_root: Path) -> None:
         # posement que l'option n'est pas cochee.
         "provision/assets/retro-status.ps1",
         "provision/assets/retro-7zr.ps1",
+        # Called by 38-smartmontools.ps1 AND staged by the host's
+        # smartmontools_sync.py: one install transaction for both paths.
+        "provision/assets/smartmontools.ps1",
         "assets/wallpaper.png",
         "probe/advanced-color.ps1",
         "config/sunshine.conf",

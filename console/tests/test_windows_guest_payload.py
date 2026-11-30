@@ -43,6 +43,7 @@ def make_tree(root: pathlib.Path) -> "payload.PayloadSources":
     (root / "provision" / "assets" / "gaming-services.ps1").write_text("# gaming\n")
     (root / "provision" / "assets" / "retro-status.ps1").write_text("# retro-status\n")
     (root / "provision" / "assets" / "retro-7zr.ps1").write_text("# retro-7zr\n")
+    (root / "provision" / "assets" / "smartmontools.ps1").write_text("# smartmontools\n")
     (root / "assets").mkdir(exist_ok=True)
     (root / "assets" / "wallpaper.png").write_bytes(b"\x89PNG\r\n")
     (root / "probe").mkdir()
@@ -58,6 +59,8 @@ def make_tree(root: pathlib.Path) -> "payload.PayloadSources":
     (drivers / "virtio" / "netkvm" / "netkvm.inf").write_text("[Version]\n")
     (drivers / "winfsp").mkdir()
     (drivers / "winfsp" / "winfsp-2.0.msi").write_bytes(b"MSI")
+    (drivers / "smartmontools").mkdir()
+    (drivers / "smartmontools" / "smartmontools-7.5.win32-setup.exe").write_bytes(b"MZ")
     (drivers / "agent").mkdir()
     (drivers / "agent" / "agent.exe").write_bytes(b"MZ")
     (drivers / "agent" / "agent.manifest.json").write_text("{}\n")
@@ -223,7 +226,7 @@ with tempfile.TemporaryDirectory() as tmp:
 # exactement la facon dont la dette C4 s etait creee.
 for asset in ["run-agent.ps1", "steam-session.ps1", "steam-launch.ps1",
               "steam-cursor.ps1", "apollo-junction.ps1", "retro-status.ps1",
-              "retro-7zr.ps1"]:
+              "retro-7zr.ps1", "smartmontools.ps1"]:
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
         sources = make_tree(root / "src")
@@ -280,7 +283,8 @@ with tempfile.TemporaryDirectory() as tmp:
     root = pathlib.Path(tmp)
     missing = payload.missing_binaries(root)
     joined = "\n".join(missing)
-    for needle in ["nvidia", "apollo", "steam", "virtio", "winfsp", "winget"]:
+    for needle in ["nvidia", "apollo", "steam", "virtio", "winfsp", "winget",
+                   "smartmontools"]:
         check(f"empty payload reports {needle} missing", needle in joined, True)
     # The desk agent is required only when the toggle says desk published
     # one: a console without desk is a valid machine.
@@ -308,6 +312,8 @@ def _make_complete_payload(root: pathlib.Path) -> None:
     (root / "virtio" / "viofs" / "viofs.inf").write_text("x")
     (root / "winfsp").mkdir()
     (root / "winfsp" / "winfsp-2.0.msi").write_text("x")
+    (root / "smartmontools").mkdir()
+    (root / "smartmontools" / "smartmontools-7.5.win32-setup.exe").write_text("x")
     (root / "agent").mkdir()
     (root / "agent" / "agent.exe").write_text("x")
     (root / "winget" / "deps").mkdir(parents=True)
@@ -436,6 +442,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (src / "provision" / "assets" / "gaming-services.ps1").write_text("x")
     (src / "provision" / "assets" / "retro-status.ps1").write_text("x")
     (src / "provision" / "assets" / "retro-7zr.ps1").write_text("x")
+    (src / "provision" / "assets" / "smartmontools.ps1").write_text("x")
     (src / "assets").mkdir(exist_ok=True)
     (src / "assets" / "wallpaper.png").write_bytes(b"\x89PNG\r\n")
     (src / "probe").mkdir()
