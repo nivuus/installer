@@ -34,6 +34,17 @@ foreach ($what in @('monitor-timeout-ac', 'standby-timeout-ac',
     }
 }
 
+# The ACPI power button must shut down. This LTSC build leaves PBUTTONACTION
+# hidden at 0 ("do nothing"): measured 2026-11-30, `virsh shutdown` only woke
+# the session and the domain ran on, while with 3 it was off in 5 s. Both the
+# host's vm-idle-shutdown fallback (when WinRM is down) and libvirt at host
+# shutdown rely on that button; a hidden setting still takes a value.
+foreach ($index in @('/setacvalueindex', '/setdcvalueindex')) {
+    powercfg.exe $index SCHEME_CURRENT SUB_BUTTONS PBUTTONACTION 3
+    if ($LASTEXITCODE -ne 0) { throw "powercfg $index PBUTTONACTION 3 failed with exit code $LASTEXITCODE" }
+}
+powercfg.exe /setactive SCHEME_CURRENT
+
 # "Require a password on wakeup" - the powercfg CONSOLELOCK alias does not
 # exist on this build, so the policy GUID is set directly.
 $wake = 'HKLM:\SOFTWARE\Policies\Microsoft\Power\PowerSettings\0e796bdb-100d-47d6-a2d5-f7d2daa51f51'
