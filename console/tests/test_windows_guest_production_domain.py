@@ -254,19 +254,26 @@ check("chaque media est sur SON lecteur", _par_lecteur,
 check("les deux medias sont en lecture seule",
       [c.find("readonly") is not None for c in install_cdroms], [True, True])
 
-# UN SEUL ordre de demarrage dans tout le domaine. Deux pieges se cachent
-# ici : si le NVMe garde le sien, il amorce le disque vierge ; si l ISO de
-# reponses en recoit un, le firmware tente d amorcer un media qui n est pas
-# amorcable.
-check("un seul ordre de demarrage dans le domaine d installation",
-      xml_install.count("<boot order="), 1)
+# TWO boot orders in the install domain, and which carries which is the
+# whole design (guest/boot_once.py): the NVMe FIRST, so Setup's own reboots
+# land on the system it is installing; the Windows medium SECOND, so OVMF
+# keeps the one-shot BootNext entry domain.py seeds for the first boot. The
+# answer ISO never takes one: it is not bootable.
+check("two boot orders in the install domain",
+      xml_install.count("<boot order="), 2)
 booting = [c for c in install_cdroms if c.find("boot") is not None]
-check("et il porte sur le media Windows, pas sur l ISO de reponses",
-      [c.find("source").get("file") for c in booting],
-      ["/media/backup/ltsc.iso"])
-check("le NVMe n amorce pas pendant l installation",
-      [h.find("boot") for h in install_root.findall("devices/hostdev")],
-      [None, None, None])
+check("the medium carries order 2, the answer ISO none",
+      [(c.find("source").get("file"), c.find("boot").get("order"))
+       for c in booting],
+      [("/media/backup/ltsc.iso", "2")])
+check("the install medium is read as the qcow2 overlay it is",
+      [c.find("driver").get("type") for c in install_cdroms
+       if c.find("source").get("file") == "/media/backup/ltsc.iso"], ["qcow2"])
+check("the NVMe boots first during the install too",
+      [h.find("boot").get("order") for h in install_root.findall("devices/hostdev")
+       if h.find("boot") is not None], ["1"])
+check("the varstore template is the Secure Boot one domain.py seeds from",
+      install_root.find("os/nvram").get("template"), domain.NVRAM_TEMPLATE)
 
 # Le domaine de regime : aucun media, et c est le NVMe qui amorce a nouveau.
 check("le domaine de regime ne monte aucun cdrom", "cdrom" in xml_text, False)
@@ -361,12 +368,12 @@ try:
           {c.find("target").get("dev"): c.find("source").get("file")
            for c in _mcd},
           {"sdb": "/m/officiel.iso", "sdc": "/v/reponses.iso"})
-    check("argv -> XML : un seul ordre d amorcage",
-          _out.count("<boot order="), 1)
-    check("argv -> XML : et il porte sur le media Windows, pas sur les reponses",
-          [c.find("source").get("file")
+    check("argv -> XML: two boot orders (NVMe 1, medium 2)",
+          _out.count("<boot order="), 2)
+    check("argv -> XML: the medium, not the answers, carries order 2",
+          [(c.find("source").get("file"), c.find("boot").get("order"))
            for c in _mcd if c.find("boot") is not None],
-          ["/m/officiel.iso"])
+          [("/m/officiel.iso", "2")])
 
     # Le meme main(), sans drapeau, rend le domaine de regime.
     _rc2, _out2 = _main_xml(["domain.py", "xml"])

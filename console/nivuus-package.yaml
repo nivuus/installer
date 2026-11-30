@@ -49,6 +49,15 @@ apt:
   # a package carries its own dependencies, so that a standalone install on
   # an ordinary Debian works.
   - xorriso
+  # The install domain's no-prompt boot medium and its one-shot first boot
+  # (boot_medium.py, guest/boot_once.py): 7zip reads efisys_noprompt.bin out
+  # of the medium's UDF tree (xorriso reads no UDF), qemu-utils provides
+  # qemu-img and qemu-io to write the qcow2 overlay, python3-virt-firmware
+  # writes Boot0099 + BootNext into the edk2 varstore. Debian trixie names:
+  # 7zip (/usr/bin/7z), qemu-utils, python3-virt-firmware.
+  - 7zip
+  - qemu-utils
+  - python3-virt-firmware
   - virtiofsd
   - bridge-utils
   # python3-winrm: guest/winrm_exec.py imports it as `winrm` to run commands

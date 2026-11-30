@@ -39,6 +39,8 @@ TEMPLATES_DIR = HERE / "templates"
 if str(HERE.parent) not in sys.path:
     sys.path.insert(0, str(HERE.parent))
 import qemu_build  # noqa: E402
+from boot_once import (  # noqa: E402
+    BootOnceError, medium_device_path, seed_varstore)
 
 DOMAIN_NAME = "Windows"
 # dhcp-host pins this MAC to 192.168.3.2 in
@@ -47,6 +49,10 @@ DOMAIN_NAME = "Windows"
 MAC = "52:54:00:48:e0:3e"
 BRIDGE = "internalBridge"
 NVRAM_PATH = "/var/lib/libvirt/qemu/nvram/Windows_VARS.fd"
+# The Secure Boot varstore template (Microsoft keys enrolled). libvirt copies
+# it into NVRAM_PATH at a first start; for the install domain, domain.py
+# writes that copy itself, with the one-shot boot entry (boot_once.py).
+NVRAM_TEMPLATE = "/usr/share/OVMF/OVMF_VARS_4M.ms.fd"
 # Quatre partages CIBLES, jamais la racine. La production exposait
 # /media/data en entier en lecture/ecriture : un incident dans un invite ouvert
 # au streaming atteignait 17 To - Movies, TV Shows, Projects, Seed compris - et
@@ -164,8 +170,8 @@ def install_media(windows_iso: str | None,
     if windows == unattend:
         # The two are different objects by construction, so one path in both
         # slots is a caller wiring both flags to the same variable. Left
-        # unchecked it renders a domain that looks healthy - two drives, one
-        # boot order - and installs nothing: whichever ISO it is, the guest
+        # unchecked it renders a domain that looks healthy - two drives, two
+        # boot orders - and installs nothing: whichever ISO it is, the guest
         # is missing the other half. Setup then sits on the language screen
         # forever, with no error anywhere.
         raise DomainError(
@@ -202,7 +208,8 @@ def domain_xml(*, gpu_functions: list[dict], nvme: dict, plan: dict,
     )
     return env.get_template("domain.xml.j2").render(
         name=name, memory_kib=memory_kib, plan=plan, mac=mac, bridge=bridge,
-        nvram_path=nvram_path, gpu_functions=gpu_functions, nvme=nvme,
+        nvram_path=nvram_path, nvram_template=NVRAM_TEMPLATE,
+        gpu_functions=gpu_functions, nvme=nvme,
         shares=shares, uuid=uuid, smbios=smbios or {}, emulator=emulator,
         install_media=install_media(windows_iso, unattend_iso),
     )
@@ -337,6 +344,25 @@ def build_domain_xml(*, announce: bool = False,
     )
 
 
+def arm_first_boot(medium: str, *, nvram_path: str = NVRAM_PATH,
+                   template: str = NVRAM_TEMPLATE, virsh=None) -> None:
+    """Seed the fresh varstore so the FIRST boot - and only it - takes
+    `medium`. Run right after `virsh define` of the install domain, while
+    guard_fresh_varstore() has just proven no varstore exists: libvirt only
+    creates one at the first start, and then keeps whatever file it finds.
+
+    The device path is read back from the domain libvirt just stored, never
+    predicted: libvirt, not the template, assigns the SATA addresses.
+    """
+    virsh = virsh or _virsh
+    proc = virsh("dumpxml", "--inactive", DOMAIN_NAME)
+    if proc.returncode != 0:
+        raise DomainError(
+            f"cannot read back the domain just defined: {proc.stderr.strip()}")
+    seed_varstore(template, nvram_path,
+                  medium_device_path(proc.stdout, medium))
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     """Extracted from main() so a caller (a test, notably) can parse an argv
     and inspect the resulting namespace without running any of main()'s own
@@ -398,11 +424,14 @@ def main() -> int:
             proc = _virsh("define", str(path))
             sys.stdout.write(proc.stdout)
             sys.stderr.write(proc.stderr)
-            return proc.returncode
         finally:
             # Clean up the temp file regardless of success or failure
             path.unlink(missing_ok=True)
-    except (DomainError, HardwareError) as exc:
+        if proc.returncode != 0 or not args.windows_iso:
+            return proc.returncode
+        arm_first_boot(args.windows_iso)
+        return 0
+    except (DomainError, HardwareError, BootOnceError) as exc:
         # Detection and build failures are operator-facing, not bugs: report
         # them plainly. Anything else keeps its traceback.
         print(f"error: {exc}", file=sys.stderr)

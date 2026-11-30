@@ -48,6 +48,8 @@ BUILD_INPUT_EXCLUDED = {
     "domain.py": "shapes the domain, not the image",
     # Same, for the throwaway HDR bench domain: never part of the console.
     "testdomain.py": "throwaway bench domain, never shipped",
+    # Seeds the install domain's varstore with its one-shot boot entry.
+    "boot_once.py": "shapes the domain's varstore, not the image",
     # Host-side, post-install and optional: replays `retro install` against a
     # guest that already exists. Nothing of it is staged into the ISO.
     "retro_sync.py": "runs on the host after the install, not in the image",

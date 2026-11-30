@@ -1,4 +1,4 @@
-"""The six steps that build the console's Windows guest, and what lets them skip.
+"""The seven steps that build the console's Windows guest, and what lets them skip.
 
 This module and the ones it is split into DECIDE: what to launch, in which
 order, and what may be skipped. They launch nothing. Every step carries the argv it would run, an
@@ -24,7 +24,7 @@ guest/autounattend.py and guest/domain.py all import jinja2 at module scope,
 and the activate phase only guarantees python3 and python3-yaml on the target.
 
 WHERE EACH PART LIVES. This module plans: it validates the answers and wires
-the six steps, and it re-exports every name the hooks and the suites reach
+the seven steps, and it re-exports every name the hooks and the suites reach
 through it. Each step family keeps its predicate next to its run(), with the
 failure each one prevents:
 
@@ -39,13 +39,14 @@ failure each one prevents:
   guest_build_step.py    `build`: ImageBuild, is the ISO current, build it
   qemu_access.py         qemu's owner and the grants that let it open the media
   guest_wipe_guard.py    disk modes and refuse_implicit_wipe()
-  guest_domain_step.py   `define` and `start`: DomainProbe, the boot-key assist
+  el_torito.py           where an ISO keeps its UEFI El Torito boot image
+  boot_medium.py         `medium`: the no-prompt boot overlay of the medium copy
+  guest_domain_step.py   `define` and `start`: DomainProbe (no keystroke, ever)
 """
 from __future__ import annotations
 
 import os
 import sys
-import time
 from pathlib import Path
 from typing import Callable, Mapping
 
@@ -71,8 +72,10 @@ from guest_disk import (  # noqa: E402,F401
     GIB, MIN_GAMES_GIB, PARTITION_OVERHEAD_GIB, WINDOWS_MIN_GIB,
     data_partition_gib, disk_bytes)
 from guest_domain_step import (  # noqa: E402,F401
-    BOOT_KEY_ATTEMPTS, BOOT_KEY_INTERVAL_S, DOMAIN_UP_STATES, DomainProbe,
-    send_boot_keys)
+    DOMAIN_UP_STATES, NVRAM_PATH, DomainProbe)
+from boot_medium import (  # noqa: E402,F401
+    BOOT_MEDIUM_FILENAME, boot_medium_current, boot_medium_path,
+    build_boot_medium)
 from guest_fingerprint import (  # noqa: E402,F401
     FINGERPRINT_VERSION, _secret_digest, build_fingerprint, build_is_current,
     build_stamp_path, package_inputs, payload_tree, undeclared_guest_modules,
@@ -91,7 +94,8 @@ from iso_volume import (  # noqa: E402,F401
     ISO_BLOCK_SIZES, ISO_IDENTIFIER, ISO_MAX_DESCRIPTORS, ISO_PVD_TYPE,
     ISO_SECTOR, ISO_SYSTEM_AREA, ISO_TERMINATOR_TYPE, copy_is_complete,
     iso_volume_size)
-from qemu_access import QEMU_STATE_DIR, resolve_qemu_owner  # noqa: E402,F401
+from qemu_access import (  # noqa: E402,F401
+    QEMU_STATE_DIR, grant_qemu_access, resolve_qemu_owner)
 from windows_medium import (  # noqa: E402,F401
     WINDOWS_MEDIA_FILENAME, copy_windows_medium, media_identity,
     require_windows_iso_answer, windows_media_path)
@@ -137,19 +141,21 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
                qemu_owner: Callable[[], tuple[int, int]] | None = None,
                chown: Callable[[str, int, int], None] | None = None,
                chmod: Callable[[str, int], None] | None = None,
-               sleep: Callable[[float], None] | None = None,
+               extract: Callable[[str, str], bytes] | None = None,
+               varstore_exists: Callable[[], bool] | None = None,
                definition_on_disk: Callable[[], bool] | None = None,
                published_agent: Callable[[], object] | None = None
                ) -> list[Step]:
-    """The six steps, in order, for this host's answers. Runs nothing.
+    """The seven steps, in order, for this host's answers. Runs nothing.
 
     `virsh`, `runner`, `size_of`, `pci_address_of`, `qemu_owner`, `chown`,
-    `chmod` and `sleep` are injectable so tests can replace them: the real
+    `chmod`, `extract` and `varstore_exists` are injectable so tests can
+    replace them: the real
     ones read -
     and, for `start`, drive - the production domain, walk the real
     /sys/block tree, read /var/lib/libvirt/qemu's owner, actually chown a
-    file only root can hand off, or actually wait a second twelve times
-    (see send_boot_keys) - none of which a test suite can afford to do for
+    file only root can hand off, or read a 5 GB medium with 7z - none of
+    which a test suite can afford to do for
     real.
     """
     virsh = virsh or default_virsh
@@ -157,7 +163,6 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
     qemu_owner = qemu_owner or resolve_qemu_owner
     chown = chown or os.chown
     chmod = chmod or os.chmod
-    sleep = sleep or time.sleep
     # Injectable like every other reader here, and for the same reason: the
     # real one reads /etc/libvirt/qemu, so a test suite that did not replace
     # it would conclude from whatever VMs happen to exist on the machine
@@ -224,8 +229,12 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
     # build step just produced - is NOT bootable, it is the answer and payload
     # medium Setup reads once running. A later step redefines the domain
     # without either, once the guest is installed.
+    #
+    # The medium the domain boots is NOT source_iso itself but its no-prompt
+    # overlay (boot_medium.py), which the `medium` step builds just before.
+    boot_iso = str(boot_medium_path(root))
     define_cmd = [python, str(GUEST_DIR / "domain.py"), "define",
-                  "--windows-iso", source_iso,
+                  "--windows-iso", boot_iso,
                   "--unattend-iso", str(iso_out)]
     # The domain names qemu_build.EMULATOR, and libvirt checks that binary
     # exists AT DEFINE TIME - so the patched QEMU is built here, before
@@ -236,7 +245,21 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
     qemu_cmd = qemu_build.build_command()
     start_cmd = ["virsh", "start", DOMAIN_NAME]
 
-    domain = DomainProbe(virsh, disk, hw, source_iso, iso_out, pci_address_of)
+    domain = DomainProbe(virsh, disk, hw, boot_iso, iso_out, pci_address_of,
+                         **({"varstore_exists": varstore_exists}
+                            if varstore_exists else {}))
+    extract_kw = {"extract": extract} if extract else {}
+
+    def medium_done() -> bool:
+        if not boot_medium_current(source_iso, Path(boot_iso), **extract_kw):
+            return False
+        grant_qemu_access([Path(boot_iso)], qemu_owner(), chown)
+        return True
+
+    def medium_run() -> None:
+        build_boot_medium(source_iso, Path(boot_iso), runner=runner,
+                          **extract_kw)
+        grant_qemu_access([Path(boot_iso)], qemu_owner(), chown)
 
     def refuse_wipe() -> None:
         refuse_implicit_wipe(disk, disk_mode, disk_mode_explicit,
@@ -263,12 +286,14 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
              "build the unattended Windows ISO"),
         Step("qemu", qemu_build.qemu_built, lambda: runner(qemu_cmd), qemu_cmd,
              None, "build the anti-detection QEMU the domain runs on"),
+        Step("medium", medium_done, medium_run, None, None,
+             "build the no-prompt boot overlay of the Windows medium"),
         # `command` is the argv for a fresh host; define_argv() appends
         # --replace at run time when a stale domain is actually there.
         Step("define", domain.domain_defined,
              lambda: runner(domain.define_argv(define_cmd)), define_cmd,
              None, "define the libvirt domain from detected hardware"),
         Step("start", domain.domain_up,
-             lambda: domain.start(runner, start_cmd, sleep), start_cmd, None,
+             lambda: domain.start(runner, start_cmd), start_cmd, None,
              "start the guest so Windows Setup runs unattended"),
     ]

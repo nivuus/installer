@@ -5,8 +5,6 @@ its observations are also what the `build` step and the wipe guard ask.
 """
 from __future__ import annotations
 
-import sys
-import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping
@@ -22,52 +20,9 @@ from nvme_identity import domain_matches_disk
 DOMAIN_UP_STATES = frozenset({"running", "idle", "paused", "pmsuspended"})
 
 
-# --- the boot-key assist -------------------------------------------------- #
-# The LTSC medium shows "Press any key to boot from CD or DVD......" and the
-# firmware only waits a few seconds for it. Measured on the real console,
-# 2026-08-28: left untouched, the guest sat on that prompt for 42 MINUTES,
-# disk usage frozen at 194 KiB (nothing had been written), until the prompt
-# expired and UEFI gave up with "BdsDxe: No bootable option or device was
-# found" - there being no OTHER bootable device, the blank target disk. A
-# single KEY_ENTER sent by hand is what got Setup running and the disk
-# growing. This is not a superstition: it is the measured answer to a real
-# prompt on this exact medium.
-#
-# BOUNDED, and the bound is not an elegance, it is the correctness. The
-# prompt is live for a few seconds only; docs/superpowers/plans/recette-b.md
-# (the accepted recipe this mirrors) records what unbounded ENTERs hit once
-# it is gone - Windows Setup, mid-install, is showing screens of its own,
-# and a "Are you sure you want to quit?" dialog once froze a build at 8%
-# because the extra ENTER activated the focused Cancel button. Past the
-# boot window a "helpful" keystroke is not help, it is blind input into a
-# live installer.
-BOOT_KEY_ATTEMPTS = 12
-BOOT_KEY_INTERVAL_S = 1.0
-
-
-def send_boot_keys(virsh: Callable[..., object],
-                   sleep: Callable[[float], None] = time.sleep,
-                   domain: str = DOMAIN_NAME) -> None:
-    """Nudge past the CD boot prompt: KEY_ENTER, once a second, BOOT_KEY_ATTEMPTS times.
-
-    Never raises: this is an aid for a medium that shows the prompt, not a
-    condition the start step depends on - a medium with no such prompt is
-    completely unaffected by it (send-key lands on nothing, harmlessly), and
-    a `virsh send-key` failure (domain gone, libvirtd unreachable) is logged
-    and skipped rather than turned into a failed guest start.
-    """
-    for attempt in range(1, BOOT_KEY_ATTEMPTS + 1):
-        try:
-            proc = virsh("send-key", domain, "--codeset", "linux", "KEY_ENTER")
-            rc = getattr(proc, "returncode", 1)
-            if rc != 0:
-                print(f"send-key {attempt}/{BOOT_KEY_ATTEMPTS} to {domain}: "
-                     f"virsh exited {rc} (ignored, boot-prompt aid only)",
-                     file=sys.stderr)
-        except OSError as exc:
-            print(f"send-key {attempt}/{BOOT_KEY_ATTEMPTS} to {domain}: "
-                 f"{exc} (ignored, boot-prompt aid only)", file=sys.stderr)
-        sleep(BOOT_KEY_INTERVAL_S)
+# guest/domain.py's NVRAM_PATH. Copied, not imported, like DOMAIN_NAME (see
+# guest_steps.py's module docstring); a suite asserts the two agree.
+NVRAM_PATH = "/var/lib/libvirt/qemu/nvram/Windows_VARS.fd"
 
 
 @dataclass
@@ -83,6 +38,7 @@ class DomainProbe:
     source_iso: str
     iso_out: Path
     pci_address_of: Callable[[str], str | None] | None = None
+    varstore_exists: Callable[[], bool] = lambda: Path(NVRAM_PATH).exists()
 
     def answer_iso_consumed(self) -> bool:
         """Is the domain the steady-state one - defined, no install medium,
@@ -149,7 +105,12 @@ class DomainProbe:
                                           pci_address_of=self.pci_address_of,
                                           hw=self.hw)
         if has_windows_iso and has_unattend_iso:
-            return identity_ok
+            # The install shape is only done once its varstore exists:
+            # domain.py writes it, armed with the one-shot boot to the
+            # medium, right after `virsh define`. A define whose seeding
+            # failed leaves none, and must run again - started without it,
+            # a rebuild would boot the PREVIOUS Windows still on the disk.
+            return identity_ok and self.varstore_exists()
         if not has_windows_iso and not has_unattend_iso:
             return identity_ok  # the regime domain: terminal when it agrees
         return False             # exactly one medium: half-defined, never done
@@ -171,64 +132,23 @@ class DomainProbe:
             return define_cmd
         return define_cmd + ["--replace"]
 
-    def carries_install_media(self) -> bool:
-        """Is the domain, RIGHT NOW, wired to BOTH installation media?
-
-        This is the "am I about to boot an installer?" question, and it is
-        NOT the same question as domain_defined() - which also answers True
-        for the steady-state domain carrying NEITHER medium, a terminal and
-        legitimate state. Here only the media-carrying shape counts.
-        """
-        xml = self.defined_xml()
-        if xml is None:
-            return False        # unreachable libvirtd proves nothing
-        return self.source_iso in xml and str(self.iso_out) in xml
-
     def domain_up(self) -> bool:
         proc = self.virsh("domstate", DOMAIN_NAME)
         if getattr(proc, "returncode", 1) != 0:
             return False        # unreachable libvirtd is not "already done"
         return (proc.stdout or "").strip() in DOMAIN_UP_STATES
 
-    def start(self, runner: Callable[..., None], start_cmd: list[str],
-              sleep: Callable[[float], None]) -> None:
-        """Start the domain, then help it past the CD boot prompt - IF, and
-        only if, this start is a start OF THE INSTALLATION MEDIA.
+    def start(self, runner: Callable[..., None], start_cmd: list[str]) -> None:
+        """Start the domain, unless it is already up. Nothing else.
 
-        TWO conditions, and the second one is the load-bearing one.
+        No keystroke is ever sent. The install domain boots its medium once
+        through the varstore's BootNext and the medium asks for no key (see
+        guest/boot_once.py and boot_medium.py), so there is no prompt to
+        answer - and the timed ENTERs this replaced were blind input: on
+        2026-11-30 they missed the prompt and opened OVMF's own menus.
 
-        `domain_up()` is read BEFORE `runner(start_cmd)`, never after: the
-        question is not "is the guest up now" (true the instant `virsh
-        start` returns), it is "was it already up before I touched it". In
-        the normal pipeline (activate.py's run_steps) that is already
-        guaranteed by already_done() gating whether run() is even called;
-        the check is repeated here so this step is safe on its own.
-
-        THAT CHECK ALONE IS NOT ENOUGH, and believing it was is the defect
-        this docstring used to carry. A HIBERNATED CONSOLE IS `shut off`.
-        The whole energy strategy of this host rests on S4 (`shutdown /h
-        /f` from vm-idle-shutdown.sh), and libvirt reports a hibernated
-        domain exactly as it reports one that never booted - so `was_up`
-        answers False for a console whose owner has a session, and games,
-        waiting inside it. `virsh start` RESUMES that session, and twelve
-        KEY_ENTER then land in it. The activation unit re-runs at every
-        boot until the stamp exists, and a GPU hook refusing the `start`
-        step is documented as EXPECTED, so this path is reachable, not
-        theoretical.
-
-        The discriminant that does hold is what the domain is wired to:
-        carries_install_media() is true only while BOTH installation media
-        are attached, which is the shape the `define` step above produces
-        and the shape guest-ready-watch.py's redefine_steady_state()
-        REMOVES once the guest is provisioned. A hibernated production
-        console is the steady-state domain: no media, no keystrokes. A
-        fresh install is about to sit on "Press any key to boot from CD or
-        DVD......": media, keystrokes. Read before the start, like the
-        other one, and for the same reason - it must describe the domain
-        this call found, not the one it leaves behind.
+        `domain_up()` is read before `runner(start_cmd)`, so this step is safe
+        on its own even outside activate.py's run_steps().
         """
-        booting_media = self.carries_install_media()
-        was_up = self.domain_up()
-        runner(start_cmd)
-        if not was_up and booting_media:
-            send_boot_keys(self.virsh, sleep)
+        if not self.domain_up():
+            runner(start_cmd)

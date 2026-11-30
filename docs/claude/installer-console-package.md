@@ -106,7 +106,7 @@ things about it are easy to break:
   two more units (`nivuus-guest-ready.service`+`.timer`, eight total) and a
   new script, `guest-ready-watch.py`; `activate` arms four of the eight
   (adding the guest-readiness timer to the three above), then runs
-  `console/guest_steps.py`'s five ordered steps (six since the `qemu` step;
+  `console/guest_steps.py`'s five ordered steps (seven since the `qemu` and `medium` steps;
   see "Where the guest-build code lives" below) — write the three 0600
   secrets, fetch the offline payload, build the unattended ISO, `domain.py
   define` with **both** install media (the official Windows medium, which
@@ -149,12 +149,12 @@ things about it are easy to break:
   **Named residuals, not silently accepted**: (1) `--replace` on `define`
   is a real risk on a host where `Windows` is already the production VM —
   `guard_replace()`/`guard_fresh_varstore()` remain the backstop, not a
-  substitute for an operator's own judgment; (2) the first reboot inside
-  Setup on this exact domain shape (both media, then redefined without
-  them) is unmeasured — the bench ran two full LTSC installs this way, but
-  the only guard against a boot loop is the "Press any key" prompt on the
-  operator's own medium, and the bench never installed onto an NVMe passed
-  through as PCI; (3) a `windows_iso` answer given as a URL is never
+  substitute for an operator's own judgment; (2) the boot sequence of an install (since 2026-11-30, see
+  "Boot once, no keypress" in [console-activate-lessons.md](console-activate-lessons.md))
+  is proven on a bench OVMF with the real LTSC medium — first boot via
+  `BootNext` into Setup with no key, a reset then boots the disk — but
+  never through libvirt on the production domain, never onto an NVMe passed
+  through as PCI, and never through Setup's own first reboot; (3) a `windows_iso` answer given as a URL is never
   fetched — `media_identity()` only `stat()`s a local path, the wizard's own
   label still says otherwise, and downloading 5 GB with resume/integrity
   was deliberately left out of scope; (4) the `payload` step's
@@ -279,7 +279,7 @@ things about it are easy to break:
 
 * **Where the guest-build code lives (split 2026-11-30, closes CI-1 for
   `guest_steps.py`).** `console/guest_steps.py` keeps `plan_steps()`, which
-  validates the answers and wires the six steps, and re-exports every name
+  validates the answers and wires the seven steps, and re-exports every name
   the hooks and suites import from it. The rest lives in flat modules under
   `console/` (never under `guest/`, whose `.py` files the fingerprint must
   classify). Each step family keeps its predicate next to its `run()`:
@@ -290,7 +290,10 @@ things about it are easy to break:
   `guest_secret_step.py`, `guest_payload_step.py`, `guest_build_step.py`
   (`ImageBuild`), `qemu_access.py` (qemu's owner and the two grants),
   `guest_wipe_guard.py` (disk modes, `refuse_implicit_wipe()`), and
-  `guest_domain_step.py` (`DomainProbe`: `define`, `start`, boot keys).
+  `guest_domain_step.py` (`DomainProbe`: `define`, `start` - no keystroke),
+  `el_torito.py` + `boot_medium.py` (the `medium` step's no-prompt overlay),
+  and `guest/boot_once.py` (the varstore's one-shot `BootNext`, called by
+  `domain.py define`).
   **A new module under `console/guest/` is classified in
   `console/guest_build_inputs.py`**: `BUILD_INPUT_FILES` if it shapes the
   image, `BUILD_INPUT_EXCLUDED` with its reason if not.

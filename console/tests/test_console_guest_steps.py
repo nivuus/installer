@@ -295,7 +295,8 @@ def plan(tmp, virsh, answers=None, disk_bytes=DISK_BYTES, pci_address_of=None):
                             size_of=lambda device: disk_bytes,
                             pci_address_of=pci_address_of or _default_pci_address_of,
                             qemu_owner=lambda: (0, 0), chown=_inert_chown,
-                            definition_on_disk=lambda: False)
+                            definition_on_disk=lambda: False,
+                            varstore_exists=lambda: True)
 
 
 def by_name(plan_list):
@@ -324,9 +325,9 @@ OFF = {"dumpxml": (0, "<domain/>"), "domstate": (0, "shut off\n")}
 
 with tempfile.TemporaryDirectory() as tmp:
     plan_list = plan(tmp, FakeVirsh(NO_DOMAIN))
-    check("les six etapes, dans l ordre",
+    check("the seven steps, in order: the boot overlay right before define",
           [s.name for s in plan_list],
-          ["secrets", "payload", "build", "qemu", "define", "start"])
+          ["secrets", "payload", "build", "qemu", "medium", "define", "start"])
 
     st = by_name(plan_list)
 
@@ -425,8 +426,8 @@ with tempfile.TemporaryDirectory() as tmp:
     # sinon le NVMe, vierge a ce stade : Setup ne demarrerait jamais. Le media
     # officiel est celui qui amorce ; l ISO produite par build.py n est PAS
     # amorcable, c est le media de reponses que Setup lit une fois demarre.
-    check("define passe le media Windows officiel",
-          arg(define_cmd, "--windows-iso"), str(steps.windows_media_path(tmp)))
+    check("define boots the no-prompt overlay of the medium, not the copy",
+          arg(define_cmd, "--windows-iso"), str(steps.boot_medium_path(tmp)))
     check("define passe l ISO de reponses que build vient de produire",
           arg(define_cmd, "--unattend-iso"),
           os.path.join(tmp, "nivuus-unattend.iso"))
@@ -438,8 +439,11 @@ with tempfile.TemporaryDirectory() as tmp:
           False)
     check("l ISO de reponses de define est celle que build produit",
           arg(define_cmd, "--unattend-iso"), arg(build_cmd, "--output"))
-    check("et le media Windows de define est celui que build consomme",
-          arg(define_cmd, "--windows-iso"), arg(build_cmd, "--windows-iso"))
+    # build reads the medium copy; the domain boots the overlay built over
+    # that same copy (boot_medium.py) - two files, on purpose.
+    check("build reads the copy, define boots the overlay over it",
+          (arg(build_cmd, "--windows-iso"), arg(define_cmd, "--windows-iso")),
+          (str(steps.windows_media_path(tmp)), str(steps.boot_medium_path(tmp))))
     check("start demande virsh start sur le domaine de production",
           st["start"].command, ["virsh", "start", "Windows"])
 
@@ -614,7 +618,7 @@ def nvme_hostdev(pci_address=DEFAULT_NVME_PCI):
 
 def installed_xml(tmp, windows_iso=None, nvme_pci=DEFAULT_NVME_PCI):
     """Le XML que virsh rendrait pour un domaine d installation correct."""
-    windows = windows_iso or str(steps.windows_media_path(tmp))
+    windows = windows_iso or str(steps.boot_medium_path(tmp))
     unattend = os.path.join(tmp, "nivuus-unattend.iso")
     return ("<domain><devices>"
             f"<disk device='cdrom'><source file='{windows}'/></disk>"
@@ -650,7 +654,7 @@ with tempfile.TemporaryDirectory() as tmp:
 # defini qui installe un ecran de langue et rien d autre.
 with tempfile.TemporaryDirectory() as tmp:
     moitie = ("<domain><devices><disk device='cdrom'>"
-              f"<source file='{steps.windows_media_path(tmp)}'/></disk>"
+              f"<source file='{steps.boot_medium_path(tmp)}'/></disk>"
               "</devices></domain>")
     st = by_name(plan(tmp, FakeVirsh({"dumpxml": (0, moitie),
                                       "domstate": (0, "shut off\n")})))
@@ -759,8 +763,8 @@ with tempfile.TemporaryDirectory() as tmp:
     # Et il garde les deux medias dans les deux cas : --replace s ajoute, il
     # ne remplace rien de la ligne.
     for etiquette, argv in (("vierge", frais), ("preexistant", perime)):
-        check(f"define ({etiquette}) garde le media Windows",
-              arg(argv, "--windows-iso"), str(steps.windows_media_path(tmp)))
+        check(f"define ({etiquette}) keeps the boot medium",
+              arg(argv, "--windows-iso"), str(steps.boot_medium_path(tmp)))
         check(f"define ({etiquette}) garde l ISO de reponses",
               arg(argv, "--unattend-iso"),
               os.path.join(tmp, "nivuus-unattend.iso"))
@@ -784,200 +788,6 @@ for state, up in (("running", True), ("idle", True), ("paused", True),
         st = by_name(plan(tmp, FakeVirsh({"dumpxml": (0, "<domain/>"),
                                           "domstate": (0, state + "\n")})))
         check(f"domstate '{state}' compte comme demarre", st["start"].already_done(), up)
-
-
-# --- l aide au demarrage : KEY_ENTER pour passer l invite du media --------
-# Sans elle, mesure sur la console reelle le 2026-08-28 : 42 MINUTES sur
-# "Press any key to boot from CD or DVD......", disque fige a 194 Ko, puis
-# "BdsDxe: No bootable option or device was found" - Setup ne demarre
-# jamais. C est ce defaut precis que start_run() corrige.
-#
-# runner EST TOUJOURS un faux ici, jamais steps.default_runner : celui-ci
-# lancerait un vrai `virsh start Windows` en sous-processus, exactement
-# l appel interdit contre le domaine de production (voir la consigne de la
-# tache).
-class Unbounded(Exception):
-    """Le faux virsh a ete appele plus que de raison."""
-
-
-class BoundedVirsh(FakeVirsh):
-    """FakeVirsh, mais qui REFUSE au-dela d un plafond.
-
-    Sans ce plafond, la falsification qui compte ici - retirer la borne de
-    send_boot_keys - ne fait pas ECHOUER la suite, elle la FIGE : le `sleep`
-    injecte rend la main aussitot, donc une boucle non bornee tourne pour
-    toujours. La signature au dehors est alors un `rc=124` de delai depasse,
-    strictement indiscernable d une contention d environnement (il y en a
-    eu cinq dans la meme journee). Un plafond transforme cet enlisement en
-    un FAIL nomme, ce qu une epreuve doit produire.
-    """
-
-    LIMIT = 4 * 12 + 20         # 4x la borne attendue, plus les lectures d etat
-
-    def __call__(self, *args):
-        if len(self.calls) >= self.LIMIT:
-            raise Unbounded(f"plus de {self.LIMIT} appels virsh")
-        return super().__call__(*args)
-
-
-def _install_domain_xml(tmp):
-    """Le XML du domaine d INSTALLATION : il porte les DEUX medias.
-
-    C est ce que l etape `define` produit, et c est le seul etat ou une
-    frappe a un sens - le firmware est sur "Press any key to boot from CD or
-    DVD......". Un domaine de regime (console provisionnee, hibernee) ne
-    porte plus aucun des deux : voir redefine_steady_state().
-    """
-    return ("<domain><devices>"
-            f"<disk><source file='{steps.windows_media_path(tmp)}'/></disk>"
-            f"<disk><source file='{pathlib.Path(tmp, 'nivuus-unattend.iso')}'/></disk>"
-            "</devices></domain>")
-
-
-def _run_start(tmp, virsh_answers):
-    """Lance l etape start avec des faux virsh/runner/sleep, et rend les
-    appels observes : (calls du virsh, argv lances par le runner,
-    duree de chaque pause)."""
-    fake_virsh = BoundedVirsh(virsh_answers)
-    launched = []
-    slept = []
-    given = dict(ANSWERS, guest_workdir=tmp)
-    st = by_name(steps.plan_steps(
-        given, {}, tmp, virsh=fake_virsh, runner=launched.append,
-        size_of=lambda d: DISK_BYTES, pci_address_of=_default_pci_address_of,
-        qemu_owner=lambda: (0, 0), chown=_inert_chown, sleep=slept.append,
-            definition_on_disk=lambda: False))
-    try:
-        st["start"].run()
-    except Unbounded as exc:
-        failures.append(f"l envoi de frappes n est pas borne ({exc}) : une "
-                        "boucle sans borne finirait par frapper Windows Setup")
-    return fake_virsh.calls, launched, slept
-
-
-def off_and_keyable(tmp):
-    return {"dumpxml": (0, _install_domain_xml(tmp)),
-            "domstate": (0, "shut off\n"), "send-key": (0, "")}
-
-
-with tempfile.TemporaryDirectory() as tmp:
-    calls, launched, slept = _run_start(tmp, off_and_keyable(tmp))
-    send_key_calls = [c for c in calls if c[0] == "send-key"]
-
-    check("virsh start est bien lance", launched, [["virsh", "start", "Windows"]])
-    check("start envoie KEY_ENTER apres avoir demarre un domaine eteint",
-          len(send_key_calls) > 0, True)
-    # BORNE, exactement - pas "au moins", pas "a peu pres". Un envoi non
-    # borne finirait par frapper Windows Setup une fois l invite passee
-    # (voir recette-b.md : un ENTER de trop y a valide un bouton Annuler
-    # focus et gele une construction a 8%).
-    check("l envoi est borne A EXACTEMENT BOOT_KEY_ATTEMPTS frappes",
-          len(send_key_calls), steps.BOOT_KEY_ATTEMPTS)
-    check("BOOT_KEY_ATTEMPTS vaut 12, comme la recette acceptee",
-          steps.BOOT_KEY_ATTEMPTS, 12)
-    check("chaque frappe cible le bon domaine, codeset linux, KEY_ENTER",
-          all(c == ["send-key", steps.DOMAIN_NAME, "--codeset", "linux",
-                    "KEY_ENTER"] for c in send_key_calls), True)
-    check("une pause separe chaque frappe, autant que de frappes",
-          len(slept), steps.BOOT_KEY_ATTEMPTS)
-    # Les DEUX lectures (les medias portes, puis l etat) precedent toute
-    # frappe : aucune ENTER n arrive avant que la question ait ete posee.
-    # Ecrit sans indexer en dur - retirer send_boot_keys ferait sortir un
-    # `calls[1]` en IndexError, c est-a-dire une trace, pas un FAIL nomme.
-    kinds = [c[0] for c in calls]
-    check("les lectures precedent la premiere frappe",
-          kinds[:kinds.index("send-key")] if "send-key" in kinds else None,
-          ["dumpxml", "domstate"])
-
-with tempfile.TemporaryDirectory() as tmp:
-    # Le domaine tournait DEJA : run() ne doit envoyer AUCUNE frappe. Une
-    # ENTER dans une session vivante irait a ce qui s y joue, pas a un
-    # firmware. Ce test appelle .run() DIRECTEMENT, sans passer par
-    # already_done() (que le pipeline reel consulte avant d appeler run())
-    # - c est le garde-fou interne a start_run() qui est ici sous epreuve,
-    # pas seulement le comportement du pipeline autour de lui.
-    running_and_keyable = {"dumpxml": (0, _install_domain_xml(tmp)),
-                           "domstate": (0, "running\n"), "send-key": (0, "")}
-    calls, launched, slept = _run_start(tmp, running_and_keyable)
-    send_key_calls = [c for c in calls if c[0] == "send-key"]
-    check("un domaine deja demarre ne recoit AUCUNE frappe",
-          send_key_calls, [])
-    check("et rien n a dormi entre des frappes qui n existent pas",
-          slept, [])
-
-# --- LA CONSOLE HIBERNEE : `shut off`, et pourtant une session vivante ---- #
-# Toute la strategie energetique de cet hote repose sur S4 : vm-idle-shutdown.sh
-# hiberne l invite avec `shutdown /h /f`, et libvirt rapporte alors EXACTEMENT
-# `shut off` - le meme mot que pour un domaine qui n a jamais demarre. Verifie
-# sur la VM de production le 2026-08-28, hibernee avec la session de son
-# proprietaire dedans. `virsh start` la REPREND. Le seul garde-fou `was_up`
-# etait donc defait par un etat que rien ne distingue.
-# Ce qui les separe : les medias portes. La console de regime (provisionnee,
-# puis hibernee) n en porte AUCUN - redefine_steady_state() les retire.
-with tempfile.TemporaryDirectory() as tmp:
-    hibernated = {"dumpxml": (0, "<domain><devices/></domain>"),
-                  "domstate": (0, "shut off\n"), "send-key": (0, "")}
-    calls, launched, slept = _run_start(tmp, hibernated)
-    check("une console hibernee est bien redemarree", launched,
-          [["virsh", "start", "Windows"]])
-    check("MAIS ELLE NE RECOIT AUCUNE FRAPPE : la session de son "
-          "proprietaire est dedans",
-          [c for c in calls if c[0] == "send-key"], [])
-    check("et rien n a dormi pour des frappes qui n existent pas", slept, [])
-
-with tempfile.TemporaryDirectory() as tmp:
-    # Le cas intermediaire : un domaine qui ne porte QU UN des deux medias
-    # n est pas un domaine d installation. Rien ne prouve qu il soit sur
-    # l invite du firmware, donc pas de frappe.
-    half = {"dumpxml": (0, "<domain><devices><disk><source file='"
-                        f"{steps.windows_media_path(tmp)}'/></disk></devices></domain>"),
-            "domstate": (0, "shut off\n"), "send-key": (0, "")}
-    calls, launched, slept = _run_start(tmp, half)
-    check("un domaine ne portant qu un seul media ne recoit aucune frappe",
-          [c for c in calls if c[0] == "send-key"], [])
-
-with tempfile.TemporaryDirectory() as tmp:
-    # libvirtd injoignable au moment de lire les medias : on ne sait pas ou
-    # on frappe, donc on ne frappe pas. `virsh start` reste tente (c est
-    # l etape), mais l aide au demarrage s abstient.
-    unreadable = {"domstate": (0, "shut off\n"), "send-key": (0, "")}
-    calls, launched, slept = _run_start(tmp, unreadable)
-    check("un dumpxml injoignable ne fait frapper personne",
-          [c for c in calls if c[0] == "send-key"], [])
-
-with tempfile.TemporaryDirectory() as tmp:
-    # Un send-key qui echoue (virsh injoignable, domaine disparu) est une
-    # aide, pas une condition : le demarrage ne doit PAS echouer pour ca,
-    # et les 12 tentatives doivent quand meme toutes avoir lieu (la
-    # premiere tentative ratee n arrete pas les suivantes).
-    fails_send_key = {"dumpxml": (0, _install_domain_xml(tmp)),
-                      "domstate": (0, "shut off\n"),
-                      "send-key": (1, "error: Domain not found")}
-    try:
-        calls, launched, slept = _run_start(tmp, fails_send_key)
-    except steps.GuestBuildError:
-        failures.append("un send-key en echec a fait echouer le demarrage "
-                        "(ce n est qu une aide, pas une condition)")
-    else:
-        send_key_calls = [c for c in calls if c[0] == "send-key"]
-        check("un send-key qui echoue n empeche pas les tentatives suivantes",
-              len(send_key_calls), steps.BOOT_KEY_ATTEMPTS)
-
-# send_boot_keys() directement : la fonction elle-meme, sans passer par
-# plan_steps - la meme regle de bornage doit valoir isolement. Le virsh est
-# PLAFONNE ici aussi : sans plafond, retirer la borne fait tourner cette
-# boucle pour toujours (le sleep injecte rend la main aussitot) et la suite
-# sort en rc=124, indiscernable d une contention d environnement.
-fake_virsh = BoundedVirsh({"send-key": (0, "")})
-slept = []
-try:
-    steps.send_boot_keys(fake_virsh, slept.append, domain="Windows")
-except Unbounded as exc:
-    failures.append(f"send_boot_keys seule n est pas bornee ({exc})")
-check("send_boot_keys seule envoie exactement BOOT_KEY_ATTEMPTS frappes",
-      len(fake_virsh.calls), steps.BOOT_KEY_ATTEMPTS)
-check("send_boot_keys seule cible le domaine passe en argument",
-      all(c[1] == "Windows" for c in fake_virsh.calls), True)
 
 
 # --- un echec nomme la commande, pas son premier argument ---------------- #
@@ -1931,7 +1741,7 @@ with tempfile.TemporaryDirectory() as tmp:
                                   pci_address_of=lambda disk: None), False)
 with tempfile.TemporaryDirectory() as tmp:
     carrying = ("<domain><devices>" + nvme_hostdev()
-                + f"<disk device='cdrom'><source file='{steps.windows_media_path(tmp)}'/></disk>"
+                + f"<disk device='cdrom'><source file='{steps.boot_medium_path(tmp)}'/></disk>"
                 + f"<disk device='cdrom'><source file='{os.path.join(tmp, 'nivuus-unattend.iso')}'/></disk>"
                 + "</devices></domain>")
     check("no ISO while the domain still NAMES it: the ISO was lost, build",
@@ -1941,5 +1751,5 @@ if failures:
     for item in failures:
         print(f"FAIL - {item}")
     sys.exit(1)
-print("OK - six steps, each skippable on an observation, each command built "
+print("OK - seven steps, each skippable on an observation, each command built "
       "and none launched")
