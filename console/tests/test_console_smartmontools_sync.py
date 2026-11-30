@@ -13,6 +13,7 @@ import configparser
 import json
 import os
 import pathlib
+import subprocess
 import sys
 import tempfile
 
@@ -275,6 +276,21 @@ check("install places both units",
       <= set(install.UNITS), True)
 check("the driver is declared outside the image fingerprint",
       "smartmontools_sync.py" in guest_steps.BUILD_INPUT_EXCLUDED, True)
+
+# --- from the command line, on a host without libvirt's client -------------------
+# The first host call of a pass is `virsh domstate`: a missing virsh must end on
+# the journal line naming it, exit 1, never on a traceback.
+no_tools = WORK / "no-tools"
+no_tools.mkdir()
+proc = subprocess.run([sys.executable, str(CONSOLE / "guest" / "smartmontools_sync.py")],
+                      capture_output=True, text=True, timeout=60,
+                      env={**os.environ, "PATH": str(no_tools),
+                           "NIVUUS_SMARTMONTOOLS_STATE": str(WORK / "cli-state.json")})
+check("cli without virsh: exit", proc.returncode, sync.NEEDS_HUMAN)
+check("cli without virsh: nothing on stderr (no traceback)", proc.stderr, "")
+check("cli without virsh: the journal line names virsh and the cause", proc.stdout,
+      "<3>smartmontools-sync: virsh domstate Windows failed: virsh is not installed on "
+      "this host (not found on PATH)\n")
 
 if failures:
     print("FAIL")
