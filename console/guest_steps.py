@@ -392,6 +392,8 @@ BUILD_INPUT_EXCLUDED = {
     # (share-heal.ps1 travels inline over WinRM, never into the image).
     "share_heal.py": "runs on the host after provisioning, not in the image",
     "share_heal_guest.py": "runs on the host after provisioning, not in the image",
+    # Host-side: applies desk's declared guest requirements over WinRM.
+    "guest_requirements.py": "runs on the host after provisioning, not in the image",
 }
 
 
