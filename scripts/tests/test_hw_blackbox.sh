@@ -244,13 +244,17 @@ mv "$TMP/persistenced.away" "$TMP/persistenced.socket"
 
 echo "== a hung slow sensor never stalls the per-second record =="
 rm -f "$TMP/bb.csv"*
-FAKE_SMI_HANG=3 timeout 5 python3 -c '
+# The window (3 s) stays well inside the hang (10 s): a loop that waited on
+# nvidia-smi would write at most one row in it, a healthy one ~150 at 20 ms.
+# A 1 s window against a 3 s hang left too little room for interpreter
+# start-up on a loaded CI runner (failed 2026-11-30 on an unrelated PR).
+FAKE_SMI_HANG=10 timeout 12 python3 -c '
 import os, sys, importlib.util, threading
 spec = importlib.util.spec_from_file_location("bb", os.environ["BB_PATH"])
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 mod.HWMON = os.environ["FAKE_HWMON"]
-threading.Timer(1.0, lambda: os._exit(0)).start()
+threading.Timer(3.0, lambda: os._exit(0)).start()
 sys.argv = ["bb", "run"]
 mod.main()
 ' >/dev/null 2>&1
