@@ -1,0 +1,15 @@
+[Unit]
+Description=Check the Windows guest's virtio-fs shares after every wake, and every few minutes
+
+[Timer]
+OnBootSec=1min
+# Short, because a wake must be caught before the first game is launched. A
+# pass that has nothing new to look at runs two virsh queries and exits:
+# share_heal.py contacts the guest once per boot of it (new libvirt domain
+# id, i.e. every resume) and then every RECHECK_S.
+OnUnitActiveSec=30s
+# The default AccuracySec is 1 min, which would coalesce the 30 s above.
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

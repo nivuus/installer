@@ -126,7 +126,11 @@ things about it are easy to break:
   opens 5985 at the FIRST provisioning stage, deliberately, so a reachable
   port only ever proves the guest is alive enough to accept a command, never
   that provisioning finished. The timer logs
-  `not_started`/`installing`/`failed` (2h timeout)/`ready`. On `ready` it
+  `not_started`/`installing`/`failed`/`ready`; `failed` is immediate when the
+  guest wrote a current `C:\nivuus\state\PROVISION.failed` (stage and error
+  logged) and otherwise follows the 2h timeout, and since 2026-11 it no longer
+  stops the timer: it re-checks every 30 min so a late `PROVISION.done` is
+  still followed by the redefinition. On `ready` it
   redefines the domain **without** either install medium
   (`domain.py define --replace --keyed-varstore`), stopping the timer only
   once that redefinition itself has actually succeeded, so a transient
@@ -163,3 +167,39 @@ things about it are easy to break:
   the wake path's wrong bridge, `/opt/nivuus/…` paths, the missing `winrm`
   client) are unchanged and stay documented in `console/README.md`'s
   **Limites connues** — a separate, still-open item.
+
+* **`agent.exe` belongs to `desk`, and the answer ISO is deleted once consumed
+  (2026-11-16).** The package tracks no agent binary and pins no sha256:
+  `console/desk_agent.py` reads what `desk` publishes under
+  `/opt/nivuus/desk/agent/` (`agent.exe` + `agent.manifest.json`, manifest
+  written last) at the moment a payload is staged, verifies the binary
+  against the manifest, and refuses everything in between — `desk` installed
+  with nothing published is an error, `desk` absent is an explicit skip
+  (`config/agent.psd1` `Enabled = $false`, read by stages 40 and 99). The
+  `payload` predicate compares the staged manifest with the published one, so
+  a `desk` update restages the agent at the next `console` activation with no
+  ordering between the two updates. **Not covered: first boot** — the
+  activation units are unordered, so `console` can reach `payload` before
+  `desk` has published, fails by name and retries at the next boot. Contract
+  fixture shared with `nivuus/desk`:
+  `console/tests/fixtures/agent-publication-contract.json`, pinned by sha256
+  on both sides. Separately, `guest-ready-watch.py` now deletes
+  `nivuus-unattend.iso` (product key, two passwords, owned by the qemu user)
+  right after the media-less redefinition succeeds — its path is read from
+  the domain's own XML before redefining, a failed deletion is remembered in
+  the state file and keeps the timer running — and `guest_steps.build_done()`
+  reads "no ISO + media-less domain on the right disk" as done, so nothing
+  rebuilds it. `PROVISION_VERSION` was left at `B4`: the stage list did not
+  move and a guest provisioned with an agent is identical.
+
+* **The virtio-fs shares die at every wake from S4, and the host heals them
+  (2026-11-30).** S4 ends QEMU, so the wake runs new `virtiofsd` processes;
+  Windows resumes the old `virtiofs.exe`, which sends `FUSE_INIT` only from
+  its service `Start()` (or a PnP arrival, never a power transition), so the
+  new daemon never gets a session. Letters still listed but unreadable,
+  services `Running`, no event. `guest/share_heal.py` + `nivuus-guest-share-heal.timer` (armed by
+  `activate`, so `nivuus update console` alone reaches an already provisioned
+  guest) probes each share with real I/O once per domain id and every 5 min,
+  and restarts only the dead ones. `share-heal.ps1` travels inline over WinRM
+  and must fit cmd.exe's 8191-character line (tested). Debt C6 in
+  `docs/console-dettes.md`.
