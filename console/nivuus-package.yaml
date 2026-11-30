@@ -50,6 +50,14 @@ apt:
   # an ordinary Debian works.
   - xorriso
   - virtiofsd
+  # acl: getfacl/setfacl. The `build` step gives the qemu user a
+  # traverse-only ACL entry on any ancestor of the guest workdir it cannot
+  # walk through (console/qemu_access.py, grant_qemu_ancestor_traverse):
+  # /var/lib/nivuus is created first-come by several components under
+  # root's umask 027, so it can be 0750, and qemu then cannot open the
+  # media under it (measured 2026-11-30). Priority optional in Debian, so
+  # not guaranteed on a minimal install: declared here.
+  - acl
   - bridge-utils
   # python3-winrm: guest/winrm_exec.py imports it as `winrm` to run commands
   # in the guest over WinRM with the ntlm transport (the guest only offers

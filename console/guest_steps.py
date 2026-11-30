@@ -91,7 +91,8 @@ from iso_volume import (  # noqa: E402,F401
     ISO_BLOCK_SIZES, ISO_IDENTIFIER, ISO_MAX_DESCRIPTORS, ISO_PVD_TYPE,
     ISO_SECTOR, ISO_SYSTEM_AREA, ISO_TERMINATOR_TYPE, copy_is_complete,
     iso_volume_size)
-from qemu_access import QEMU_STATE_DIR, resolve_qemu_owner  # noqa: E402,F401
+from qemu_access import (  # noqa: E402,F401
+    QEMU_STATE_DIR, grant_qemu_ancestor_traverse, resolve_qemu_owner)
 from windows_medium import (  # noqa: E402,F401
     WINDOWS_MEDIA_FILENAME, copy_windows_medium, media_identity,
     require_windows_iso_answer, windows_media_path)
@@ -139,7 +140,8 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
                chmod: Callable[[str, int], None] | None = None,
                sleep: Callable[[float], None] | None = None,
                definition_on_disk: Callable[[], bool] | None = None,
-               published_agent: Callable[[], object] | None = None
+               published_agent: Callable[[], object] | None = None,
+               grant_ancestors: Callable[[Path, int], None] | None = None
                ) -> list[Step]:
     """The six steps, in order, for this host's answers. Runs nothing.
 
@@ -163,6 +165,9 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
     # it would conclude from whatever VMs happen to exist on the machine
     # running the tests.
     definition_on_disk = definition_on_disk or domain_definition_on_disk
+    # The real one runs getfacl/setfacl on the workdir's ancestors; injected
+    # by suites that observe the call rather than the host's ACLs.
+    grant_ancestors = grant_ancestors or grant_qemu_ancestor_traverse
     python = python or sys.executable or "python3"
 
     secrets = {key: secret_answer(answers, key) for key in SECRET_FILES}
@@ -250,7 +255,7 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
         runner=runner, qemu_owner=qemu_owner, chown=chown, chmod=chmod,
         refuse_implicit_wipe=refuse_wipe,
         answer_iso_consumed=domain.answer_iso_consumed,
-        build_inputs=build_inputs)
+        build_inputs=build_inputs, grant_ancestors=grant_ancestors)
 
     return [
         Step("secrets", lambda: secrets_done(secret_paths, secrets),

@@ -1,12 +1,15 @@
-"""What lets qemu open the guest-build artefacts: its owner, and two grants.
+"""What lets qemu open the guest-build artefacts: its owner, and three grants.
 
 Split out of guest_steps.py. The `build` step (guest_build_step.py) applies
-both grants every time it reports the ISO built or current.
+all three every time it reports the ISO built or current: the media change
+owner, the workdir gains `o+x`, and every ancestor of the workdir that the
+qemu user cannot walk through gains a traverse-only ACL entry for it.
 """
 from __future__ import annotations
 
 import os
 import pwd
+import subprocess
 from pathlib import Path
 from typing import Callable
 
@@ -123,18 +126,8 @@ def grant_qemu_traverse(path: Path, chmod: Callable[[str, int], None],
     chmod is skipped when the bit is already there, so a workdir an
     operator deliberately widened is never rewritten by a retry.
 
-    SCOPE, stated because it is a real limit and not an oversight: only
-    THIS directory. qemu resolves the full path, so every ancestor must be
-    traversable too, and this does not walk up - exactly as the chown it
-    replaces did not. On a fresh install the chain is fine (the parents are
-    created by mkdir(parents=True) under the installer's umask, 0755), but
-    a pre-existing `/var/lib/nivuus` left at 0750 by another Nivuus
-    component - this development host has one, created 2026-08-16 by the
-    hardware blackbox - would block qemu one level up, with the same
-    "Permission denied" and nothing here to say so. Widening an ancestor
-    that belongs to another component is deliberately NOT done blind; if
-    the field ever hits it, the fix is to decide the mode of
-    /var/lib/nivuus once, where it is created.
+    SCOPE: only THIS directory. Its ancestors are grant_qemu_ancestor_traverse's
+    job, below - they are usually not this package's to chmod.
     """
     stat_fn = stat_fn or os.stat
     try:
@@ -147,3 +140,129 @@ def grant_qemu_traverse(path: Path, chmod: Callable[[str, int], None],
             f"could not make {path} traversable by the qemu user: "
             f"{exc.strerror or exc}. qemu would get 'Permission denied' "
             "resolving the media paths under it.") from None
+
+
+def read_acl(path: Path) -> str:
+    """The POSIX ACL of `path`, as `getfacl` prints it, with numeric ids."""
+    return subprocess.run(
+        ["getfacl", "--numeric", "--absolute-names", "--omit-header", str(path)],
+        check=True, capture_output=True, text=True).stdout
+
+
+def grant_acl(path: Path, uid: int) -> None:
+    """Add a named `u:<uid>:x` entry to `path`'s ACL - traverse, nothing more.
+
+    setfacl recomputes the mask as the union of the group class, as the
+    operator's own `setfacl -m u:libvirt-qemu:x` did on 2026-11-30; the named
+    entry only carries `x`, so the mask gains nothing the group did not have
+    beyond that bit.
+    """
+    subprocess.run(["setfacl", "-m", f"u:{uid}:x", str(path)],
+                   check=True, capture_output=True, text=True)
+
+
+def _acl_lets_through(acl: str, uid: int) -> bool:
+    """Does `acl` hold an EFFECTIVE `x` for `uid` through a named entry?
+
+    Effective, not merely present: a named entry is ANDed with the mask, and
+    a later `chmod g-x` on the directory rewrites the mask to drop `x` - the
+    entry is still listed, and qemu is blocked again.
+    """
+    named = mask = None
+    for line in acl.splitlines():
+        entry = line.split("#", 1)[0].strip()
+        parts = entry.split(":")
+        if len(parts) != 3:
+            continue
+        tag, qualifier, perms = parts
+        if tag == "user" and qualifier == str(uid):
+            named = perms
+        elif tag == "mask":
+            mask = perms
+    return (named is not None and "x" in named
+            and (mask is None or "x" in mask))
+
+
+def _mode_lets_through(info: os.stat_result, uid: int) -> bool:
+    mode = info.st_mode
+    return bool(mode & 0o001) or (info.st_uid == uid and bool(mode & 0o100))
+
+
+def _ancestors(path: Path) -> list[Path]:
+    """Every directory qemu walks through to reach `path`, root first.
+
+    Both the path as written and its resolved form: a symlinked workdir is
+    walked through its link's parents AND its target's.
+    """
+    seen: list[Path] = []
+    for chain in (Path(os.path.abspath(path)), Path(os.path.realpath(path))):
+        for parent in reversed(chain.parents):
+            if parent not in seen:
+                seen.append(parent)
+    return seen
+
+
+def grant_qemu_ancestor_traverse(
+        path: Path, uid: int, *,
+        stat_fn: Callable[[str], os.stat_result] | None = None,
+        read_acl: Callable[[Path], str] = read_acl,
+        grant_acl: Callable[[Path, int], None] = grant_acl) -> None:
+    """Let the qemu user walk through every ANCESTOR of `path`.
+
+    Why here and not where those directories are created: there is no one
+    place. /var/lib/nivuus alone is created, first-come, by the package
+    engine's state stamps (installer/packages/state.py), the BIOS tool
+    (scripts/bios/nivuus_bios.py), the hardware blackbox (scripts/hw-blackbox.py),
+    the QEMU build (console/host/qemu-anti-detection/build-qemu.sh) and this
+    package's own workdir mkdir - all plain makedirs under root's umask, which
+    is 027 on a hardened host, hence the 0750 measured on 2026-11-30. Fixing
+    each creator to 0755 would open the directory to every local account,
+    still lose to a creator outside the suite, and say nothing of a
+    `guest_workdir` answer placed anywhere else. The need is this package's:
+    qemu, and qemu alone, must reach the workdir. So it is granted here, for
+    qemu's uid, on whichever ancestor actually blocks it.
+
+    Traverse only, through a named ACL entry: the directory's mode is never
+    widened, nothing becomes listable or readable, and every other account
+    sees exactly what it saw before. secrets/ stays behind its own 0700.
+
+    Idempotent by observation: an ancestor that already lets qemu through -
+    `o+x`, owned by qemu with `u+x`, or an effective named entry - is left
+    untouched; the ACL is read only when the mode does not settle it, and
+    re-read after a grant to prove it took. A filesystem without ACL support
+    or a missing `acl` package is a named refusal, never a silent pass: qemu
+    would fail later with a bare "Permission denied".
+    """
+    stat_fn = stat_fn or os.stat
+    for directory in _ancestors(path):
+        try:
+            if _mode_lets_through(stat_fn(str(directory)), uid):
+                continue
+            if _acl_lets_through(read_acl(directory), uid):
+                continue
+            grant_acl(directory, uid)
+            granted = _acl_lets_through(read_acl(directory), uid)
+        except FileNotFoundError as exc:
+            if exc.filename in ("getfacl", "setfacl"):
+                raise GuestBuildError(
+                    f"cannot let the qemu user (uid {uid}) traverse "
+                    f"{directory}: `{exc.filename}` is missing - install the "
+                    "`acl` package.") from None
+            raise GuestBuildError(
+                f"cannot let the qemu user (uid {uid}) traverse {directory}: "
+                f"{exc.strerror or exc}") from None
+        except subprocess.CalledProcessError as exc:
+            raise GuestBuildError(
+                f"cannot let the qemu user (uid {uid}) traverse {directory}: "
+                f"{(exc.stderr or '').strip() or exc}. qemu would get "
+                "'Permission denied' opening the media under it.") from None
+        except OSError as exc:
+            raise GuestBuildError(
+                f"cannot let the qemu user (uid {uid}) traverse {directory}: "
+                f"{exc.strerror or exc}") from None
+        if not granted:
+            raise GuestBuildError(
+                f"granted the qemu user (uid {uid}) traverse on {directory}, "
+                "but its ACL still does not let it through (a mask without "
+                "`x`?) - qemu would get 'Permission denied' opening the "
+                "media under it.")

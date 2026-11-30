@@ -288,7 +288,11 @@ things about it are easy to break:
   `iso_volume.py` (the medium's on-target copy and its ISO 9660 completeness),
   `guest_fingerprint.py` (fingerprint, stamp, input digests),
   `guest_secret_step.py`, `guest_payload_step.py`, `guest_build_step.py`
-  (`ImageBuild`), `qemu_access.py` (qemu's owner and the two grants),
+  (`ImageBuild`), `qemu_access.py` (qemu's owner and the three grants:
+  media chowned, workdir `o+x`, and a traverse-only `u:<qemu uid>:x` ACL on
+  any workdir ancestor that blocks qemu — `/var/lib/nivuus` is created
+  first-come by several components under root's umask 027 and was 0750 on
+  2026-11-30, so qemu could not open `windows-source.iso`; needs `acl`),
   `guest_wipe_guard.py` (disk modes, `refuse_implicit_wipe()`), and
   `guest_domain_step.py` (`DomainProbe`: `define`, `start`, boot keys).
   **A new module under `console/guest/` is classified in
