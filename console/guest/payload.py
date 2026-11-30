@@ -361,9 +361,17 @@ def verify_staged(dest_root: Path) -> None:
             raise PayloadError(f"staged payload is missing or empty: {rel}")
     # Required above, so it is there: the staged toggle is the same one the
     # guest will read, and it alone says whether drivers/retro/ is required.
+    agent = agent_enabled(dest_root / "config")
+    # 40-agent.ps1 lays it next to run-agent.ps1, which refuses to start
+    # without it (console/agent_identity.py).
+    identity = dest_root / "config" / "agent-env.psd1"
+    if agent and (not identity.is_file() or identity.stat().st_size == 0):
+        raise PayloadError("staged payload is missing or empty: "
+                           "config/agent-env.psd1 (config/agent.psd1 says "
+                           "Enabled = $true)")
     missing = missing_binaries(dest_root / "drivers",
                                retro=retro_enabled(dest_root / "config"),
-                               agent=agent_enabled(dest_root / "config"))
+                               agent=agent)
     if missing:
         raise PayloadError(
             "staged payload is incomplete:\n  - "

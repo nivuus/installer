@@ -83,6 +83,10 @@ def make_tree(root: pathlib.Path) -> "payload.PayloadSources":
     # at the end of this file.
     (config / "agent.psd1").write_text(
         "@{\n    Enabled = $true\n    Sha256 = 'ab'\n    DeskVersion = '1'\n}\n")
+    # The launcher's data (console/agent_identity.py), rendered with it.
+    (config / "agent-env.psd1").write_text(
+        "@{\n    SignalingUrl = 'ws://192.168.3.1:3445'\n    AgentVm = ''\n"
+        "    AgentSecret = ''\n}\n")
     return payload.PayloadSources(provision_dir=root / "provision",
                                   probe_dir=root / "probe",
                                   drivers_dir=drivers,
@@ -383,6 +387,19 @@ with tempfile.TemporaryDirectory() as tmp:
     except payload.PayloadError as e:
         check("the refusal names the manifest",
               "agent.manifest.json" in str(e), True)
+
+# An agent without the launcher's data would start pointed at nothing:
+# run-agent.ps1 refuses it, so the build does first.
+with tempfile.TemporaryDirectory() as tmp:
+    root = pathlib.Path(tmp)
+    sources = make_tree(root / "src")
+    (sources.config_dir / "agent-env.psd1").unlink()
+    payload.stage_payload(root / "dest", sources, "marker")
+    try:
+        payload.verify_staged(root / "dest")
+        failures.append("verify_staged: accepted an agent without agent-env.psd1")
+    except payload.PayloadError as e:
+        check("the refusal names agent-env.psd1", "agent-env.psd1" in str(e), True)
 
 # Not expected (desk not installed): the build goes through, and an agent
 # left in the persistent drivers tree by an earlier run does NOT ride along.

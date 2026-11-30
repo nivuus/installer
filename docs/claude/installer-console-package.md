@@ -200,6 +200,28 @@ things about it are easy to break:
   rebuilds it. `PROVISION_VERSION` was left at `B4`: the stage list did not
   move and a guest provisioned with an agent is identical.
 
+* **`run-agent.ps1` has one source, and agent_sync owns `C:\nivuus\agent`
+  (2026-11-30).** The production launcher had been edited by hand on
+  2026-08-29 (desk lots 10B/10C: port 3445, `AGENT_VM`/`AGENT_SECRET`,
+  `SUPERVISEUR=1`); the asset still said port 8080 with no identity, so no
+  provisioning could reproduce it. The launcher is now code only: it reads
+  `agent-env.psd1` beside it (`SignalingUrl`, `AgentVm`, `AgentSecret`), which
+  `console/agent_identity.py` renders from desk's `/etc/nivuus/desk.env`
+  (`PLATEFORME_PORT` + the enrolment desk's activate appends). The build puts
+  it in the answer ISO next to `secrets.psd1`; `agent_sync.py` delivers a
+  BUNDLE (binary + launcher + data, `guest/agent_bundle.py`) through
+  `update-agent.ps1`, which swaps every changed part in one transaction and
+  rolls them back together. The launcher is managed only once desk has
+  enrolled the agent (never a port-only file over an enrolled guest), and a
+  hand-edited launcher waits for one `agent_sync.py --adopt`, like a foreign
+  binary. Retention is the same script's: any `<part>.<suffix>` but
+  `.previous`/`.rejected` is removed after a healthy pass or by `-Prune`
+  (pattern pinned equal in Python and PowerShell); `--dry-run` lists it.
+  The secret never travels on a command line nor in guest output (the probe
+  only hashes `agent-env.psd1`); staged 0600 on the root-only share
+  directory and unstaged after the call. The health probe cannot tell a wrong
+  secret from a right one unless the platform closes the connection.
+
 * **The virtio-fs shares die at every wake from S4, and the host heals them
   (2026-11-30).** S4 ends QEMU, so the wake runs new `virtiofsd` processes;
   Windows resumes the old `virtiofs.exe`, which sends `FUSE_INIT` only from
