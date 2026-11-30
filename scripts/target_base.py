@@ -19,7 +19,7 @@ systemd/udev 257.13-1~deb13u1). Where each entry comes from:
   mostly by systemd-sysusers: `render` and `kvm` come from
   /usr/lib/sysusers.d/debian-udev.conf (`g render -`, `g kvm -`), the
   other systemd groups from systemd's own sysusers.d files, and the rest
-  (`crontab`, `netdev`, `dhcpcd`) from their packages' maintainer scripts.
+  (`crontab`, `netdev`, `dhcpcd`) from other packages debootstrap pulls in.
   These IDs depend on configure order, so `render` is 992 here and has
   been 104, 105, 106 and 993 elsewhere: that is precisely why a hook must
   read it from the target instead of assuming it.
@@ -84,7 +84,9 @@ render:x:992:
 netdev:x:101:
 """
 
-PASSWD = """\
+# etc/passwd. Named USERS, not after the file: it holds account names and
+# the "x" placeholder only - no secret lives in etc/passwd on Debian.
+USERS = """\
 root:x:0:0:root:/root:/bin/bash
 daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
 bin:x:2:2:bin:/bin:/usr/sbin/nologin
@@ -107,7 +109,7 @@ systemd-network:x:998:998:systemd Network Management:/:/usr/sbin/nologin
 dhcpcd:x:100:65534:DHCP Client Daemon:/usr/lib/dhcpcd:/bin/false
 """
 
-FILES = {"etc/group": GROUP, "etc/passwd": PASSWD}
+FILES = {"etc/group": GROUP, "etc/passwd": USERS}
 
 
 def seed_target_base(root: str) -> None:

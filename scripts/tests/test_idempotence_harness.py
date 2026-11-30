@@ -255,14 +255,14 @@ with tempfile.TemporaryDirectory() as tmp:
     status, report = check_rollback(str(FIXTURES / "group-reader"), reader_v2)
     check("the rollback proof also runs on a seeded root", (status, report), (0, report))
 
-from target_base import GROUP, PASSWD, seed_target_base  # noqa: E402
+from target_base import GROUP, USERS, seed_target_base  # noqa: E402
 
 
 def _entries(text):
     return {line.split(":")[0]: line.split(":") for line in text.splitlines()}
 
 
-groups, users = _entries(GROUP), _entries(PASSWD)
+groups, users = _entries(GROUP), _entries(USERS)
 # Fixed GIDs come from base-passwd's group.master; the hook under test in
 # media-manager depends on these two in particular.
 check("video keeps base-passwd's fixed GID", groups["video"][2], "44")
@@ -274,7 +274,7 @@ check("render is a dynamically allocated system GID", int(groups["render"][2]) >
 
 with tempfile.TemporaryDirectory() as tmp:
     seed_target_base(tmp)
-    for rel, text in (("etc/group", GROUP), ("etc/passwd", PASSWD)):
+    for rel, text in (("etc/group", GROUP), ("etc/passwd", USERS)):
         path = os.path.join(tmp, rel)
         check(f"{rel} is seeded verbatim", pathlib.Path(path).read_text(), text)
         check(f"{rel} is world-readable, owner-writable", oct(os.stat(path).st_mode & 0o777), "0o644")
