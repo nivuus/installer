@@ -76,6 +76,9 @@ WANTS = {
     # Brings the guest's virtio-fs shares back after every wake from
     # hibernation (guest/share_heal.py).
     "nivuus-guest-share-heal.timer": "timers.target.wants",
+    # Applies what desk declares it needs in the guest (ProjFS) whenever the
+    # guest runs (guest/guest_requirements.py).
+    "nivuus-guest-requirements.timer": "timers.target.wants",
 }
 
 UNIT_DIR = "etc/systemd/system"

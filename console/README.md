@@ -337,6 +337,30 @@ Tests: `tests/test_console_share_heal.py` (decisions and seams) and
 `tests/test_share_heal.ps1` (the guest script, in `make -C console
 test-guest-ps`).
 
+### What desk needs inside the guest
+
+desk's agent needs Windows optional features the guest does not ship
+enabled: its file bridge runs on ProjFS (`Client-ProjFS`). desk declares them
+in `guest-requirements.json` at its package root, which the engine copies to
+`/opt/nivuus-packages/desk/`; `guest/guest_requirements.py`, run by
+`nivuus-guest-requirements.timer` (every 5 minutes), applies them. desk used
+to enable ProjFS from its own activate hook and failed `nivuus update desk`
+whenever the guest was off or hibernated; the guest is this package's, so the
+work happens here, when the guest is up.
+
+A pass contacts the guest once per boot of it (libvirt domain id), only once
+provisioning is done (`PROVISION.done`), and enables with `-NoRestart` each
+declared feature that is neither `Enabled` nor `EnablePending`. A feature that
+needs a restart of the guest to take effect is logged once as a warning; the
+guest is never restarted from here, and a wake from hibernation is not a
+restart. A declaration this package does not understand is refused by name.
+`--dry-run` reads the states and enables nothing. The file's format is a
+contract with nivuus/desk: `tests/fixtures/guest-requirements-contract.json`,
+the same file in both repositories, pinned by its sha256. State is kept in
+`/var/lib/nivuus/guest-requirements.json`.
+
+Tests: `tests/test_console_guest_requirements.py`.
+
 ## Limites connues
 
 The host-side scripts were brought into the repository **verbatim** from the
