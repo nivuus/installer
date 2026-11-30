@@ -21,9 +21,17 @@ BUILD_INPUT_EXCLUDED. guest_steps.py re-exports all three.
 # ISO rebuild, not a re-fetch: the payload on disk still has to be removed by
 # hand for new pins to be downloaded. That gap belongs to payload_done(), not
 # here, and is left named rather than papered over.
+# The three modules fetch_payload.py was split into (2026-11-30) are listed
+# for the same reason: they hold the pins and the extraction rules it used
+# to carry, so leaving them out would let a winget bump reach the image
+# with no fingerprint change at all.
 BUILD_INPUT_FILES = ("build.py", "unattend_iso.py", "autounattend.py",
                      "apollo.py", "media.py", "payload.py",
-                     "fetch_payload.py", "pinned_installers.py")
+                     "fetch_payload.py", "pinned_installers.py",
+                     "payload_fetch.py",
+                     "virtio_payload.py",
+                     "winget_payload.py",
+                     )
 BUILD_INPUT_DIRS = ("templates", "provision", "probe", "assets")
 
 # The modules under guest/ that deliberately do NOT enter the fingerprint,

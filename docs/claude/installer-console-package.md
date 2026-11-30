@@ -310,3 +310,14 @@ things about it are easy to break:
   derives the set from the entry's imports and imports the installed copy in
   an isolated interpreter; `test_console_host_files.py` refuses any
   `host/*.py` no table places.
+
+* **Where the payload fetcher lives (split 2026-11-30, closes CI-1 for
+  `fetch_payload.py`).** `console/guest/fetch_payload.py` keeps the CLI
+  (`main()`), `plan_downloads()`, the desk-agent staging and the retro
+  wheelhouse, and re-exports every name moved out of it. `payload_fetch.py`
+  holds `fetch()` (one download, its pinned-digest check, the TOFU manifest),
+  the leaf `smartmontools_sync.py` uses; `virtio_payload.py` the virtio-win
+  ISO and its two drivers; `winget_payload.py` the winget pin, its x64
+  frameworks and its version witness. All three are in `BUILD_INPUT_FILES`:
+  they hold what `fetch_payload.py` used to, so the split itself moved the
+  guest ISO fingerprint once.
