@@ -1105,6 +1105,11 @@ desk et le retrogaming, et réexporte tout. Les trois modules entrent dans
 `BUILD_INPUT_FILES` : l'empreinte de l'ISO invité a bougé une fois avec ce
 découpage. Carte : puce « Where the payload fetcher lives ».
 
+**Payé pour `hardware.py` le 2026-11-30** (777 lignes, marqueur
+`allow-long-file` retiré) : découpé par sujet en six modules `console/hw_*.py`
+(sonde, PCI, blocs sysfs, NVMe, CPU, SMBIOS), corps déplacés à l'identique ;
+`hardware.py` réexporte tous les noms. Carte : `docs/claude/console-activate-lessons.md`.
+
 ---
 
 ## CI-2 — `ruff format --check` reformaterait 76 fichiers sur 77
