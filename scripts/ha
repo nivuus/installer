@@ -61,6 +61,19 @@ require_token() {
     exit 1
 }
 
+# Refuse a command that cannot work without jq, before it sends anything.
+# Most commands only format their output with jq and fall back to the raw
+# JSON without it; the ones that must read a value out of an answer (a config
+# ID, a registry entry) or build JSON around user text cannot, and would
+# otherwise report a wrong answer ("may be YAML-based", "no category set").
+# $1 says what jq is needed for. Returns 1, so callers decide how to stop.
+require_jq() {
+    command -v jq &> /dev/null && return 0
+    echo -e "${RED}Error: jq is required ${1}, and it is not installed${NC}" >&2
+    echo "Install it with: apt install jq" >&2
+    return 1
+}
+
 # The commands live in ha.d/, next to the real file of this script: the
 # symlink is resolved first, so /usr/local/bin/ha may point at an installed
 # tree (see docs/claude/home-assistant-cli.md). Order matters only for

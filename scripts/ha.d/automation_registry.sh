@@ -17,6 +17,7 @@ cmd_automation_category() {
 
     local entity_id
     entity_id=$(normalize_automation_entity "$1")
+    require_jq "to read and write the entity and category registries" || return 1
 
     if [[ $# -ge 2 ]]; then
         # Set category
@@ -112,6 +113,7 @@ cmd_automation_icon() {
 
     local entity_id
     entity_id=$(normalize_automation_entity "$1")
+    require_jq "to read and write the entity registry" || return 1
 
     if [[ $# -ge 2 ]]; then
         # Set icon (empty string removes custom icon)

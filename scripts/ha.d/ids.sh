@@ -18,6 +18,7 @@ normalize_automation_entity() {
 get_automation_id() {
     local entity_id
     entity_id=$(normalize_automation_entity "$1")
+    require_jq "to read the config ID of '${entity_id}'" || return 1
 
     local state_json
     state_json=$(api_call GET "/api/states/${entity_id}" 2>/dev/null) || {
@@ -26,7 +27,7 @@ get_automation_id() {
     }
 
     local auto_id
-    auto_id=$(echo "$state_json" | jq -r '.attributes.id // empty' 2>/dev/null)
+    auto_id=$(jq -r '.attributes.id // empty' <<< "$state_json" 2>/dev/null)
 
     if [[ -z "$auto_id" ]]; then
         echo -e "${RED}Error: Could not get config ID for '${entity_id}'${NC}" >&2
@@ -76,6 +77,7 @@ normalize_scene_entity() {
 get_scene_id() {
     local entity_id
     entity_id=$(normalize_scene_entity "$1")
+    require_jq "to read the config ID of '${entity_id}'" || return 1
 
     local state_json
     state_json=$(api_call GET "/api/states/${entity_id}" 2>/dev/null) || {
@@ -84,7 +86,7 @@ get_scene_id() {
     }
 
     local scene_id
-    scene_id=$(echo "$state_json" | jq -r '.attributes.id // empty' 2>/dev/null)
+    scene_id=$(jq -r '.attributes.id // empty' <<< "$state_json" 2>/dev/null)
 
     if [[ -z "$scene_id" ]]; then
         echo -e "${RED}Error: Could not get config ID for '${entity_id}'${NC}" >&2

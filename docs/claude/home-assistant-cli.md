@@ -39,9 +39,20 @@ file (`-H @<(printf ...)`), never on its argv (`/proc/<pid>/cmdline` is world-re
 `test_ha_cli_token.sh` asserts it. Regenerate them (`ha_cli/record.sh <ha> jq|nojq`) only when a behaviour change
 is intended. The suite also fails if a dispatcher arm has no case. Needs `jq`.
 
-Known behaviour kept as is by the split, to fix separately: `automation category`, `automation
-icon` and `automation rename` call `jq` unconditionally, so they fail without it (the no-jq
-transcript records `jq: command not found`).
+**jq**: optional for most commands, which only pretty-print with it and print the raw JSON
+without it. The commands that must *read* a value out of an answer cannot do without it:
+the config ID lookup (`automation get/edit/rename/delete/trace`, `scene get/edit/delete`) and
+`automation category`/`icon`. They call `require_jq` (in `scripts/ha`) first and stop with
+"jq is required ..., and it is not installed" before any request. Until 2026-11-30 they piped
+`echo "$json" | jq` into a missing jq: the lookup then claimed "may be YAML-based", category/icon
+claimed "no category/icon set", and the nojq transcript failed intermittently on an extra
+`echo: write error: Broken pipe` (the shell gives up on jq before or after echo writes). The
+suite now fails on any `jq: command not found` in the nojq transcript. python3 is not used
+instead: the CLI needs it only for WebSocket calls (it is installed on the host only as the
+package engine's activation requirement, and the CLI itself is deployed by hand), `category`,
+`icon` and `rename` must also *build* JSON around user text, and the suite stubs `python3` as
+the WebSocket client. The same suite's coverage check once read `printf | grep -q` under
+`pipefail`, which failed at random ("command history has no case") when grep exited first.
 
 ```bash
 # Entity & state management
