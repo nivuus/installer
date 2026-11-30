@@ -52,6 +52,14 @@ check "exits 1" "exit=1" "$out"
 check "names the config file" "$TMP/empty/.config/nivuus/ha.conf" "$out"
 check "curl never called" "<curl not called>" "$(sent)"
 
+echo "--- help needs no token"
+rm -f "$TMP/curl.log"
+out=$(env -i PATH="$TMP/bin:/usr/bin:/bin" HOME="$TMP/empty" CURL_LOG="$TMP/curl.log" \
+    bash "$HA" --help 2>&1; echo "exit=$?")
+check "exits 0" "exit=0" "$out"
+check "reports the token as not set" "not set" "$out"
+check "curl never called" "<curl not called>" "$(sent)"
+
 echo "--- token from the environment"
 out=$(run "$TMP/empty" HA_TOKEN=token-from-env)
 check "exits 0" "exit=0" "$out"
@@ -66,6 +74,13 @@ out=$(run "$TMP/conf")
 check "exits 0" "exit=0" "$out"
 check "sends the config token" "Authorization: Bearer token-from-conf" "$(sent)"
 check "uses the config URL" "http://ha.test:8123/api/config" "$(sent)"
+
+echo "--- config reached through a symlink: the target's mode decides"
+mkdir -p "$TMP/link/.config/nivuus"
+ln -s "$CONF" "$TMP/link/.config/nivuus/ha.conf"
+out=$(run "$TMP/link")
+check "exits 0" "exit=0" "$out"
+check "sends the config token" "Authorization: Bearer token-from-conf" "$(sent)"
 
 echo "--- config file readable by others: refuse it"
 chmod 644 "$CONF"

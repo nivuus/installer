@@ -16,8 +16,8 @@ HA_TOKEN="${HA_TOKEN:-}"
 # The config file holds a long-lived token and is sourced as shell code, so it
 # must belong to the caller and be closed to group and others (chmod 600).
 if [[ -f "$CONFIG_FILE" ]]; then
-    config_mode=$(stat -c '%a' "$CONFIG_FILE")
-    config_owner=$(stat -c '%u' "$CONFIG_FILE")
+    config_mode=$(stat -L -c '%a' "$CONFIG_FILE")
+    config_owner=$(stat -L -c '%u' "$CONFIG_FILE")
     if (( 8#$config_mode & 8#077 )) || [[ "$config_owner" != "$(id -u)" ]]; then
         echo "Error: $CONFIG_FILE must be owned by uid $(id -u) with mode 600" \
              "(found owner uid $config_owner, mode $config_mode)." >&2
@@ -35,8 +35,10 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
-# Check if token is configured
-if [[ -z "$HA_TOKEN" ]]; then
+# Refuse to reach the API without a token. Called by the dispatcher for the
+# commands that make requests only, so `ha help` works before configuration.
+require_token() {
+    [[ -n "$HA_TOKEN" ]] && return 0
     echo -e "${RED}Error: Home Assistant token not configured${NC}" >&2
     {
         echo -e "${YELLOW}Create config file (mode 600):${NC} $CONFIG_FILE"
@@ -56,7 +58,7 @@ if [[ -z "$HA_TOKEN" ]]; then
         echo "  5. Copy the token into the config file, then: chmod 600 $CONFIG_FILE"
     } >&2
     exit 1
-fi
+}
 
 # Helper function to make API calls
 api_call() {
@@ -269,6 +271,10 @@ fi
 
 COMMAND="$1"
 shift
+
+case "$COMMAND" in
+    states|service|config|events|template|raw) require_token ;;
+esac
 
 case "$COMMAND" in
     states)
