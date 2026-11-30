@@ -51,7 +51,7 @@ BUILD_INPUT_EXCLUDED = {
     "agent_sync.py": "runs on the host after provisioning, not in the image",
     "agent_sync_guest.py": "runs on the host after provisioning, not in the image",
     "agent_bundle.py": "runs on the host after provisioning, not in the image",
-    "agent_sync_lock.py": "runs on the host after provisioning, not in the image",
+    "host_lock.py": "runs on the host after provisioning, not in the image",
     # Host-side: restarts the guest's share services after a wake
     # (share-heal.ps1 travels inline over WinRM, never into the image).
     "share_heal.py": "runs on the host after provisioning, not in the image",

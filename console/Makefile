@@ -52,7 +52,7 @@ test:
 	          test_console_agent_sync test_console_agent_sync_lock \
 	          test_console_agent_launcher \
 	          test_console_share_heal \
-	          test_console_smartmontools_sync \
+	          test_console_smartmontools_sync test_console_smartmontools_sync_lock \
 	          test_console_guest_requirements \
 	          test_vm_wake_gate \
 	          test_retro_marker_bridge \

@@ -22,6 +22,10 @@ TimeoutStartSec=12min
 # /var/lib/nivuus/guest-smartmontools.json (a .tmp beside it, then a rename);
 # the Console share (/media/data/Console/.nivuus-tools, a temporary file in
 # that same directory, then a rename).
+# It holds a flock on /run/nivuus/smartmontools-sync.lock for the whole
+# pass, so a pass run by hand while this unit runs defers instead of
+# unstaging the installer this one is running (host_lock.py); /run is shared
+# with every root shell, nothing here makes it private.
 # Left out on purpose: MemoryDenyWriteExecute (pywinrm's NTLM goes through
 # cffi/cryptography), ProtectHome=yes (virsh as root reads
 # ~/.config/libvirt), ProtectSystem=strict (the share path comes from the

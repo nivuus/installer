@@ -231,11 +231,17 @@ things about it are easy to break:
   binary mid-transaction (`RESULT refused Cannot find path`), held for the
   boot. A guest-side lock never protects host-side shared files. Every pass
   now holds a non-blocking flock on `/run/nivuus/agent-sync.lock`
-  (`guest/agent_sync_lock.py`, override `NIVUUS_AGENT_SYNC_LOCK`) around the
+  (`guest/host_lock.py`, override `NIVUUS_AGENT_SYNC_LOCK`) around the
   whole pass; a pass that finds it taken touches nothing and says DEFERRED
   (exit 0; 1 for `--reject`, which no tick replays). Nothing else stages into
-  `.nivuus-agent`. `smartmontools_sync.py` has the same stage/`finally`-unlink
-  shape in `.nivuus-tools` and no host lock (not fixed here).
+  `.nivuus-agent`. `smartmontools_sync.py` had the same stage/`finally`-unlink
+  shape in `.nivuus-tools`; it now holds its own lock,
+  `/run/nivuus/smartmontools-sync.lock` (override
+  `NIVUUS_SMARTMONTOOLS_SYNC_LOCK`, deferred = exit 0). **One lock per
+  syncer, not one per share**: the two stage in distinct directories and keep
+  distinct state files, so a shared lock would only make a smartctl install
+  wait behind an agent update for no file in common. A new syncer that stages
+  on the share takes its own `host_lock.HostLock`.
 
 * **The virtio-fs shares die at every wake from S4, and the host heals them
   (2026-11-30).** S4 ends QEMU, so the wake runs new `virtiofsd` processes;

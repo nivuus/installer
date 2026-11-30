@@ -27,6 +27,12 @@ WHAT A PASS DOES (nivuus-guest-smartmontools.timer):
      the installer, record its outcome. A failure is retried at the next
      domain id (the next boot or wake of the guest), not every tick.
 
+ONE PASS AT A TIME on the host (host_lock.py): the timer's pass and a pass
+run by hand share the staging directory and the state file, and each
+pass's `finally` deletes the installer it staged - the very file the other
+one's guest call is about to run. A pass that finds another one running
+touches nothing, the state file included, and says DEFERRED (exit 0).
+
 Nothing here can disturb a game: the installer adds files and a Path entry,
 starts no service and needs no reboot.
 
@@ -49,12 +55,15 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
 import agent_sync_guest as base  # noqa: E402
+import host_lock  # noqa: E402
 import pinned_installers  # noqa: E402
 from agent_sync_guest import GuestUnreachable, SyncError  # noqa: E402
 from guest_secrets import DEFAULT_GUEST_WORKDIR  # noqa: E402
 
 STATE_ENV = "NIVUUS_SMARTMONTOOLS_STATE"
 STATE_DEFAULT = "/var/lib/nivuus/guest-smartmontools.json"
+LOCK = host_lock.HostLock("smartmontools-sync", "NIVUUS_SMARTMONTOOLS_SYNC_LOCK",
+                          "/run/nivuus/smartmontools-sync.lock")
 # Where guest_steps.py's `payload` step lands the drivers (`<workdir>/payload`).
 DRIVERS_ENV = "NIVUUS_GUEST_DRIVERS_DIR"
 DRIVERS_DEFAULT = Path(DEFAULT_GUEST_WORKDIR) / "payload"
@@ -210,6 +219,20 @@ class Host:
 # --- the decision -----------------------------------------------------------
 
 def sync(args, host=Host) -> int:
+    """One pass, under the host-wide lock (host_lock.py). A pass that finds
+    another one running touches nothing, the state file included; it is a
+    waiting state (OK, the timer comes back)."""
+    try:
+        with LOCK.exclusive() as held:
+            if held:
+                return converge(args, host)
+    except host_lock.LockError as exc:
+        raise SyncError(str(exc)) from exc
+    log("info", LOCK.deferred_message())
+    return OK
+
+
+def converge(args, host) -> int:
     state = load_state()
     pin = pinned()
     version = pinned_version(pin)
