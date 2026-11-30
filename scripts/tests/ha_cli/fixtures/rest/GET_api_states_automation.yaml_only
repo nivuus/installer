@@ -1,0 +1,8 @@
+{
+  "entity_id": "automation.yaml_only",
+  "state": "off",
+  "attributes": {
+    "friendly_name": "YAML only",
+    "last_triggered": null
+  }
+}

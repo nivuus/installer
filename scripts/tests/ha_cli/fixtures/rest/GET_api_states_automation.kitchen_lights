@@ -1,0 +1,9 @@
+{
+  "entity_id": "automation.kitchen_lights",
+  "state": "on",
+  "attributes": {
+    "id": "1700000000001",
+    "friendly_name": "Kitchen lights",
+    "last_triggered": "2023-11-14T21:00:05.123456+00:00"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "entity_id": "scene.evening",
+  "state": "scening",
+  "attributes": {
+    "id": "1600000000002",
+    "friendly_name": "Évening — 夜"
+  }
+}

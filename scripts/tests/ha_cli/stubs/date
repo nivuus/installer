@@ -1,0 +1,7 @@
+#!/bin/bash
+# Stub date: the clock is frozen so config ids and history windows are stable.
+case "$*" in
+    +%s%3N) echo 1700000000123 ;;
+    +%s)    echo 1700000000 ;;
+    *)      exec /usr/bin/date "$@" ;;
+esac

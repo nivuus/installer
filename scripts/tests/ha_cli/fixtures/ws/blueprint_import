@@ -1,0 +1,10 @@
+{
+  "suggested_filename": "someone/presence.yaml",
+  "raw_data": "blueprint:\n  name: Presence\n  domain: automation\n",
+  "blueprint": {
+    "metadata": {
+      "name": "Presence"
+    }
+  },
+  "validation_errors": null
+}

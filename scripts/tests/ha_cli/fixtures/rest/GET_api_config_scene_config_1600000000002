@@ -1,0 +1,9 @@
+{
+  "id": "1600000000002",
+  "name": "Evening",
+  "entities": {
+    "light.living_room": {
+      "state": "on"
+    }
+  }
+}

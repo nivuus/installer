@@ -8,6 +8,41 @@ Bash CLI for the Home Assistant REST + WebSocket API. Covers entity state manage
 
 **Config**: `HA_TOKEN` comes from the environment or from `~/.config/nivuus/ha.conf` (`HA_URL` + `HA_TOKEN`, sourced last, so it wins over the environment). The file must belong to the caller with mode 600, or the CLI refuses to run. `HA_URL` defaults to `http://localhost:8123`; the token has **no default** - without one the CLI exits before any request. Never put a token back into `scripts/ha`: it is installed world-readable in `/usr/local/bin`. The token reaches curl as a header file (`-H @<(printf ...)`), never in its argv, which any local user can read in `/proc/<pid>/cmdline`. Test: `scripts/tests/test_ha_cli_token.sh`.
 
+**Layout (2026-11-30)**: `scripts/ha` is a thin entry point (config, token gate, dispatcher) that
+sources its commands from `scripts/ha.d/*.sh` - `api` (curl + WebSocket transport), `ids` (entity
+id helpers), `core` (states/set/call/service/history/log/config/events/template/raw), `dashboard`,
+`automation`, `automation_registry` (category + icon), `script`, `scene`, `blueprint`, `help`.
+The modules are found next to the **real** file of the entry point (`readlink -f`), so the
+installed tree is `/usr/local/lib/nivuus-ha/{ha,ha.d/}` with `/usr/local/bin/ha` a symlink to it;
+a missing module is refused by name. Until that date the full CLI (2017 lines) existed only on
+the host as `/usr/local/bin/ha`; the repo held a 288-line ancestor.
+
+Deploy or update (as root, from a checkout of `origin/main`):
+
+```bash
+install -d -m 755 /usr/local/lib/nivuus-ha/ha.d
+install -m 644 scripts/ha.d/*.sh /usr/local/lib/nivuus-ha/ha.d/
+install -m 755 scripts/ha /usr/local/lib/nivuus-ha/ha
+ln -sfn /usr/local/lib/nivuus-ha/ha /usr/local/bin/ha
+```
+
+Modules first, entry point last: the old entry point never reads `ha.d/`, the new one needs it.
+Not `/usr/local/lib/nivuus/`: that directory is 750, which would lock out any non-root caller.
+
+**Characterisation test**: `scripts/tests/test_ha_cli_commands.sh` runs 159 cases (every command
+and subcommand, usage errors, HTTP 4xx/5xx/unreachable, WebSocket failures, confirmations) against
+a stub `curl`, a stub `python3` (logs the WebSocket type/data and a digest of the embedded Python
+program) and a frozen `date`, once with `jq` and once without, and diffs the result against
+`scripts/tests/ha_cli/expected/`. Those transcripts were recorded from the single-file host copy
+before the split, then re-recorded once for an intended change: the token reaches curl as a header
+file (`-H @<(printf ...)`), never on its argv (`/proc/<pid>/cmdline` is world-readable), as in PR #68;
+`test_ha_cli_token.sh` asserts it. Regenerate them (`ha_cli/record.sh <ha> jq|nojq`) only when a behaviour change
+is intended. The suite also fails if a dispatcher arm has no case. Needs `jq`.
+
+Known behaviour kept as is by the split, to fix separately: `automation category`, `automation
+icon` and `automation rename` call `jq` unconditionally, so they fail without it (the no-jq
+transcript records `jq: command not found`).
+
 ```bash
 # Entity & state management
 ha states                              # List all entity states (JSON)
