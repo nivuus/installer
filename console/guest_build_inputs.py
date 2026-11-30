@@ -51,6 +51,11 @@ BUILD_INPUT_EXCLUDED = {
     # Host-side, post-install and optional: replays `retro install` against a
     # guest that already exists. Nothing of it is staged into the ISO.
     "retro_sync.py": "runs on the host after the install, not in the image",
+    "retro_sync_paths.py": "runs on the host after the install, not in the image",
+    "retro_sync_guest.py": "runs on the host after the install, not in the image",
+    "retro_sync_witness.py": "runs on the host after the install, not in the image",
+    "retro_sync_identity.py": "runs on the host after the install, not in the image",
+    "retro_sync_steam.py": "runs on the host after the install, not in the image",
     # Operator tool for running one command in a live guest over WinRM.
     "winrm_exec.py": "operator tool, not staged into the image",
     # Host-side, after provisioning: delivers later desk agent releases to a

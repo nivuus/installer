@@ -5,7 +5,8 @@ build needs (0600, never on argv) under the guest workdir. Everything that
 later READS one of them must name the same file:
 
   * console/guest/winrm_exec.py, whose default password file this is;
-  * console/guest/retro_sync.py, which runs winrm_exec.py as a child;
+  * console/guest/retro_sync_guest.py (retro_sync.py's transport), which
+    runs winrm_exec.py as a child;
   * console/guest/build.py, whose manual-run defaults these are.
 
 Before this module, winrm_exec.py and build.py defaulted to

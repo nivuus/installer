@@ -1110,6 +1110,13 @@ découpage. Carte : puce « Where the payload fetcher lives ».
 (sonde, PCI, blocs sysfs, NVMe, CPU, SMBIOS), corps déplacés à l'identique ;
 `hardware.py` réexporte tous les noms. Carte : `docs/claude/console-activate-lessons.md`.
 
+**Payé pour `retro_sync.py` le 2026-11-30** (1 163 lignes, marqueur
+`allow-long-file` retiré) : `retro_sync.py` garde l'en-tête, `synchronise()`,
+`build_parser()` et `main()`, et réexporte tous les noms ; le reste va dans
+`retro_sync_{paths,guest,witness,identity,steam}.py`, tous hôte seul
+(`BUILD_INPUT_EXCLUDED`, empreinte de l'ISO inchangée) et sous `allow-fr-file`
+(CI-3).
+
 ---
 
 ## CI-2 — `ruff format --check` reformaterait 76 fichiers sur 77

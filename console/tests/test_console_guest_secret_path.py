@@ -43,6 +43,9 @@ def check(label, got, want):
 
 # --- retro_sync: the child winrm_exec.py is told where the password is ---- #
 import retro_sync  # noqa: E402
+# WINRM_EXEC is read by _winrm_run() from the module that defines both,
+# so the substitution below is made there, not on the re-export.
+import retro_sync_guest  # noqa: E402
 
 with tempfile.TemporaryDirectory() as d:
     record = pathlib.Path(d) / "env"
@@ -51,8 +54,8 @@ with tempfile.TemporaryDirectory() as d:
         "import os, sys\n"
         f"open({str(record)!r}, 'w').write(os.environ.get('GUEST_PASS_FILE', '<unset>'))\n"
     )
-    real_exec = retro_sync.WINRM_EXEC
-    retro_sync.WINRM_EXEC = fake
+    real_exec = retro_sync_guest.WINRM_EXEC
+    retro_sync_guest.WINRM_EXEC = fake
     try:
         rc, _out, _err = retro_sync._winrm_run("ps", "hostname")
         check("the fake client ran", rc, 0)
@@ -67,7 +70,7 @@ with tempfile.TemporaryDirectory() as d:
         check("an explicit GUEST_PASS_FILE from the operator still wins",
               record.read_text(), "/elsewhere/admin.pass")
     finally:
-        retro_sync.WINRM_EXEC = real_exec
+        retro_sync_guest.WINRM_EXEC = real_exec
 
 # --- winrm_exec.py: its own default is the activate path ------------------ #
 import winrm_exec  # noqa: E402
@@ -88,7 +91,8 @@ check("build.py --apollo-password-file default", args.apollo_password_file,
                    guest_steps.SECRET_FILES["apollo_password"]))
 
 # --- no second copy of the path is left to drift --------------------------- #
-for rel in ("guest/winrm_exec.py", "guest/retro_sync.py", "guest/build.py",
+for rel in ("guest/winrm_exec.py", "guest/retro_sync.py",
+            "guest/retro_sync_guest.py", "guest/build.py",
             "host/winvm", "host/guest-ready-watch.py"):
     text = (CONSOLE / rel).read_text()
     check(f"{rel} carries no literal of the old hand-made path",
