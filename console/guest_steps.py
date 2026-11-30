@@ -383,6 +383,11 @@ BUILD_INPUT_EXCLUDED = {
     "retro_sync.py": "runs on the host after the install, not in the image",
     # Operator tool for running one command in a live guest over WinRM.
     "winrm_exec.py": "operator tool, not staged into the image",
+    # Host-side, after provisioning: delivers later desk agent releases to a
+    # guest that already exists (with update-agent.ps1, staged on the
+    # Console share at run time, never into the image).
+    "agent_sync.py": "runs on the host after provisioning, not in the image",
+    "agent_sync_guest.py": "runs on the host after provisioning, not in the image",
 }
 
 

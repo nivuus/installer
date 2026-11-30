@@ -69,6 +69,10 @@ WANTS = {
     "vm-idle-shutdown.timer": "timers.target.wants",
     "nivuus-guest-ready.timer": "timers.target.wants",
     "nivuus-vm-control.socket": "sockets.target.wants",
+    # Delivers desk's agent releases to an already provisioned guest
+    # (guest/agent_sync.py): the timer converges, the path accelerates.
+    "nivuus-guest-agent-sync.timer": "timers.target.wants",
+    "nivuus-guest-agent-sync.path": "paths.target.wants",
 }
 
 UNIT_DIR = "etc/systemd/system"

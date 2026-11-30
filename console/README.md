@@ -273,8 +273,49 @@ The format and the path are a contract between two repositories:
 pinned by sha256 in `tests/test_console_desk_agent.py` here and in
 `tests/test_desk_agent_contract.py` there.
 
-The running guest is not touched by any of this: a new agent reaches Windows
-when the guest is next provisioned, exactly as before.
+### A new release reaching a guest that is already provisioned
+
+Provisioning copies the agent once. Later desk releases reach the running
+guest through `guest/agent_sync.py`, run by `nivuus-guest-agent-sync.service`.
+That service is triggered by a timer every 5 minutes, which is what
+guarantees convergence, since the guest is hibernated most of the time. A
+path unit on the manifest also triggers it, so a release lands at once when
+the guest is up. The binary and `guest/update-agent.ps1` are staged on the
+Console share (`/media/data/Console/.nivuus-agent`, which the guest sees as
+`G:`). The script then runs in the guest as a single transaction:
+
+1. Copy the binary to `C:` and verify that copy against the manifest.
+2. Stop the `guacamole-agent` task and every `agent.exe`.
+3. Swap the binary with `[IO.File]::Replace`, keeping `agent.exe.previous`.
+4. Start the task, so the agent comes back in the logged-on session.
+5. Probe its health. The supervisor must be alive and hold its connection
+   to the `SIGNALING_URL` read from the live `run-agent.ps1`, and still do
+   so after 60 s.
+6. If the probe fails, or anything throws, roll back to
+   `agent.exe.previous` and keep the failed binary as `agent.exe.rejected`.
+
+`run-agent.ps1`, which carries the enrolment secret, is never touched.
+
+When the pass cannot go ahead, it waits:
+
+- The guest is off, hibernated, or not answering WinRM yet.
+- Nobody is logged on yet.
+- The platform is down.
+- A Moonlight session is in progress.
+
+Each of these is a *deferral*. It is logged once, when it begins, and the
+next tick retries. A rolled-back binary is held until desk publishes another
+one. A guest whose agent this host never installed waits for one
+`agent_sync.py --adopt`. `--dry-run` says what would happen. `--reject` holds
+the published binary and restores `agent.exe.previous` when the operator
+finds a fault the probe cannot see, such as capture, audio, microphone or
+gamepad. State is kept in `/var/lib/nivuus/guest-agent-sync.json`.
+
+Tests:
+
+- `tests/test_console_agent_sync.py` covers the host side.
+- `make -C console test-guest-ps` runs the real script under pwsh against
+  `tests/fake_guest_agent.ps1`.
 
 ## Limites connues
 
