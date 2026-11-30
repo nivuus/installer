@@ -136,11 +136,11 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
                build_inputs: Mapping[str, str] | None = None,
                pci_address_of: Callable[[str], str | None] | None = None,
                qemu_owner: Callable[[], tuple[int, int]] | None = None,
+               grant_ancestors: Callable[[Path, int], None] | None = None,
                chown: Callable[[str, int, int], None] | None = None,
                chmod: Callable[[str, int], None] | None = None,
                sleep: Callable[[float], None] | None = None,
                definition_on_disk: Callable[[], bool] | None = None,
-               grant_ancestors: Callable[[Path, int], None] | None = None,
                published_agent: Callable[[], object] | None = None
                ) -> list[Step]:
     """The six steps, in order, for this host's answers. Runs nothing.
