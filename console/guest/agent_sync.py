@@ -62,7 +62,7 @@ that started in between. When the update follows `nivuus update desk`
 directly, desk's own activation has just restarted the platform, which
 already closed every desk session.
 
-ONE PASS AT A TIME on the host (agent_sync_lock.py): the unit and a pass
+ONE PASS AT A TIME on the host (host_lock.py): the unit and a pass
 run by hand share the staging directory and the state file, and
 update-agent.ps1's mutex only covers the guest. A pass that finds another
 one running does nothing and says DEFERRED.
@@ -96,10 +96,12 @@ sys.path.insert(0, str(HERE.parent))
 import desk_agent  # noqa: E402
 import agent_bundle  # noqa: E402
 import agent_sync_guest as guest  # noqa: E402
-import agent_sync_lock  # noqa: E402
+import host_lock  # noqa: E402
 
 STATE_ENV = "NIVUUS_AGENT_SYNC_STATE"
 STATE_DEFAULT = "/var/lib/nivuus/guest-agent-sync.json"
+LOCK = host_lock.HostLock("agent-sync", "NIVUUS_AGENT_SYNC_LOCK",
+                          "/run/nivuus/agent-sync.lock")
 
 # update-agent.ps1's exit codes.
 GUEST_UPDATED = 0
@@ -285,20 +287,19 @@ def reject(args, host, state, published) -> int:
 
 
 def sync(args, host=guest.Host) -> int:
-    """One pass, under the host-wide lock (agent_sync_lock.py). A pass that
+    """One pass, under the host-wide lock (host_lock.py). A pass that
     finds another one running touches nothing, the state file included: a
     plain pass or a dry run is a waiting state (OK, the timer comes back);
     --reject, which no tick replays, needs the operator to run it again."""
     try:
-        with agent_sync_lock.exclusive() as held:
+        with LOCK.exclusive() as held:
             if held:
                 return converge(args, host)
-    except agent_sync_lock.LockError as exc:
+    except host_lock.LockError as exc:
         raise guest.SyncError(str(exc)) from exc
     flags = [f"--{name.replace('_', '-')}" for name in ("adopt", "retry", "reject")
              if getattr(args, name)]
-    log("warning" if flags else "info", "deferred: another agent-sync run is in progress on this host "
-                f"(lock {agent_sync_lock.lock_path()}); nothing was done"
+    log("warning" if flags else "info", LOCK.deferred_message()
                 + (f", {' '.join(flags)} was not applied: run it again once that "
                    "run has ended" if flags else ""))
     return NEEDS_HUMAN if args.reject else OK

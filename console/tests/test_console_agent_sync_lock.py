@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""guest/agent_sync.py: one pass at a time on the host (agent_sync_lock.py).
+"""guest/agent_sync.py: one pass at a time on the host (host_lock.py).
 
 Reproduces the 2026-11-30 overlap: the unit and a hand-run pass staged the
 same content-addressed binary on the Console share; the guest's mutex
@@ -104,7 +104,7 @@ check("after a pass: the next one reaches the guest", "update" in c.calls, True)
 script = CONSOLE / "guest" / "agent_sync.py"
 reset_state({"adopted": True})
 before = (WORK / "state.json").read_text()
-# Taken with flock(2) directly, not through agent_sync_lock: what is pinned
+# Taken with flock(2) directly, not through host_lock: what is pinned
 # is the contract with any other holder, whatever code it runs.
 lock = pathlib.Path(os.environ["NIVUUS_AGENT_SYNC_LOCK"])
 lock.parent.mkdir(parents=True, exist_ok=True)
