@@ -182,6 +182,11 @@ def install(installer: Path, pin) -> tuple[int, str]:
     directory = share / STAGING_DIR
     directory.mkdir(mode=base.STAGING_MODE, exist_ok=True)
     os.chmod(directory, base.STAGING_MODE)
+    # base._place() writes a temporary file beside each target, then renames
+    # it: the guest never reads a half-copied installer. A pass killed
+    # mid-copy leaves that temporary file behind; it is swept here.
+    for leftover in directory.glob(".tmp-*"):
+        leftover.unlink()
     staged = directory / installer.name
     base._place(installer, staged)
     base._place(ASSET, directory / ASSET.name)

@@ -210,6 +210,57 @@ check("service runs the module in place", svc["Service"]["ExecStart"],
       "/usr/bin/python3 /opt/nivuus-packages/console/guest/smartmontools_sync.py")
 check("service is a oneshot", svc["Service"]["Type"], "oneshot")
 check("service has no [Install]", svc.has_section("Install"), False)
+# The same sandbox as agent-sync and share-heal (installer PR #76), and no
+# ReadWritePaths needed: ProtectSystem=full leaves /var/lib and /media
+# writable, which is where the installer, the state and the share live.
+for key, want in {"NoNewPrivileges": "yes", "ProtectSystem": "full",
+                  "ProtectHome": "read-only", "PrivateTmp": "yes",
+                  "PrivateDevices": "yes", "RestrictNamespaces": "yes",
+                  "RestrictAddressFamilies": "AF_UNIX AF_NETLINK AF_INET AF_INET6",
+                  "SystemCallArchitectures": "native"}.items():
+    check(f"service sandbox {key}", svc["Service"].get(key), want)
+check("service keeps W^X off for pywinrm's cffi",
+      "MemoryDenyWriteExecute" in svc["Service"], False)
+for written in ("/var/lib/nivuus/guest/payload", sync.STATE_DEFAULT):
+    check(f"{written} is outside ProtectSystem=full's read-only trees",
+          written.startswith(("/usr", "/boot", "/etc")), False)
+
+# --- staging: a temporary file beside the target, leftovers swept ---------- #
+with tempfile.TemporaryDirectory() as tmp:
+    root = pathlib.Path(tmp)
+    share = root / "Console"
+    share.mkdir()
+    installer = root / PIN.filename
+    installer.write_bytes(b"installer")
+    (share / sync.STAGING_DIR).mkdir()
+    (share / sync.STAGING_DIR / ".tmp-leftover").write_bytes(b"torn")
+    placed, seen = [], {}
+    real_place = sync.base._place
+
+    def spy_place(source, dest):
+        placed.append(dest)
+        real_place(source, dest)
+
+    def fake_winrm(kind, command, timeout):
+        staging = share / sync.STAGING_DIR
+        seen["files"] = sorted(p.name for p in staging.iterdir())
+        return 0, "RESULT installed ok", ""
+
+    saved = (sync.base.live_share_source, sync.base._place, sync.base.winrm)
+    sync.base.live_share_source = lambda: share
+    sync.base._place = spy_place
+    sync.base.winrm = fake_winrm
+    try:
+        code, out = sync.install(installer, PIN)
+    finally:
+        sync.base.live_share_source, sync.base._place, sync.base.winrm = saved
+    check("install: guest result passed through", (code, out), (0, "RESULT installed ok"))
+    check("install: both files placed through the temp-then-rename helper",
+          [p.name for p in placed], [PIN.filename, "smartmontools.ps1"])
+    check("install: the guest saw both files and no leftover",
+          seen.get("files"), sorted([PIN.filename, "smartmontools.ps1"]))
+    check("install: the installer is unstaged afterwards",
+          (share / sync.STAGING_DIR / PIN.filename).exists(), False)
 timer = configparser.ConfigParser(strict=False, interpolation=None)
 timer.read(units / "nivuus-guest-smartmontools.timer")
 check("timer wanted by timers.target", timer["Install"]["WantedBy"], "timers.target")
