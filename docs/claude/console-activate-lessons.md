@@ -51,6 +51,17 @@ NVMe — `list_gpus` no longer carries `ids`, `cpu_topology` no longer carries
 `isolcpus`), and `console/hardware.py` detects the **details** in its resolve
 phase.
 
+`console/hardware.py` is itself a facade since 2026-11-30 (CI-1): it
+re-exports every name, private ones included, from six flat modules split by
+subject — `hw_probe.py` (`_run`, `_read_int`, `HardwareError`: the leaf),
+`hw_pci.py` (lspci: GPUs, slot functions, `vfio_ids_for_slot`), `hw_block.py`
+(sysfs block devices: PCI address, size, host root), `hw_nvme.py` (passthrough
+NVMe selection), `hw_cpu.py` (topology, `isolation_plan`), `hw_smbios.py`
+(DMI). Import through `hardware`, as callers and suites do: a test double
+assigned on `hardware.<name>` only intercepts callers that look the name up
+there, and `hardware.DMI_ROOT` is a copy — `hw_smbios.DMI_ROOT` is the one
+`host_smbios()` moves.
+
 **`domain.py` is REPAIRED, dated 2026-08-28 — measured, not inferred.**
 `python3 domain.py xml`, run from `console/guest/`, now produces real domain
 XML on this hardware (`main()` returns 0 and 5402 characters of XML — see
@@ -58,7 +69,7 @@ XML on this hardware (`main()` returns 0 and 5402 characters of XML — see
 instead of stubbing it out). The break this paragraph used to describe (an
 `ImportError` at `main()`'s entry, because `HardwareError` had moved to
 `console/hardware.py` without `domain.py` following) is fixed: `HardwareError`,
-`passthrough_nvme()` and `pci_slot_functions()` live in `console/hardware.py`,
+`passthrough_nvme()` and `pci_slot_functions()` are reached through `console/hardware.py`,
 and `domain.py` reaches them with `sys.path.insert(0, str(HERE.parent))`
 followed by `from hardware import HardwareError` (`domain.py:262-263`).
 

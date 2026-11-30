@@ -1097,6 +1097,11 @@ prédicats et exécutions — chaque prédicat reste dans le même module que le
 lives ». Restent dus : `retro_sync.py`, `hardware.py`, `fetch_payload.py`,
 `guest-ready-watch.py`.
 
+**Payé pour `hardware.py` le 2026-11-30** (777 lignes, marqueur
+`allow-long-file` retiré) : découpé par sujet en six modules `console/hw_*.py`
+(sonde, PCI, blocs sysfs, NVMe, CPU, SMBIOS), corps déplacés à l'identique ;
+`hardware.py` réexporte tous les noms. Carte : `docs/claude/console-activate-lessons.md`.
+
 **Payé pour `guest-ready-watch.py` le 2026-11-30** (778 lignes, marqueur
 retiré) : le script reste le point d'entrée de l'unité et garde la décision
 (`classify()`, l'état, `main()` et l'arrêt du minuteur) ; quatre modules
