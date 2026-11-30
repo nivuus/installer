@@ -6,7 +6,7 @@
   GDK titles (including Steam's Forza/Sea of Thieves/Halo MCC) refuse to
   launch without this package. Measured on the production guest that day:
   winget installed offline (bundle + `License1.xml` + the three x64
-  frameworks, all pinned to `fetch_payload.WINGET_VERSION`) reaches the
+  frameworks, all pinned to `winget_payload.WINGET_VERSION`) reaches the
   Store through its `msstore` source on this SKU — `winget install --id
   9MWPM2CQNLHN --source msstore` succeeded and left
   `Microsoft.GamingServices 38.116.6003.0` with `GamingServices` and

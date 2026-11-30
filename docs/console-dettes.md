@@ -1097,6 +1097,14 @@ prédicats et exécutions — chaque prédicat reste dans le même module que le
 lives ». Restent dus : `retro_sync.py`, `hardware.py`, `fetch_payload.py`,
 `guest-ready-watch.py`.
 
+**Payé pour `fetch_payload.py` le 2026-11-30** (668 lignes, marqueur
+`allow-long-file` retiré) : le téléchargement et son manifeste TOFU
+(`payload_fetch.py`), virtio (`virtio_payload.py`) et winget
+(`winget_payload.py`) sortent ; `fetch_payload.py` garde la CLI, le plan, l'agent
+desk et le retrogaming, et réexporte tout. Les trois modules entrent dans
+`BUILD_INPUT_FILES` : l'empreinte de l'ISO invité a bougé une fois avec ce
+découpage. Carte : puce « Where the payload fetcher lives ».
+
 ---
 
 ## CI-2 — `ruff format --check` reformaterait 76 fichiers sur 77
