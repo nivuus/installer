@@ -114,14 +114,24 @@ def seed_varstore(template: str, dest: str, device_path: bytes) -> None:
         raise BootOnceError(
             "python3-virt-firmware is not installed; it is what writes the "
             "one-shot boot entry into the varstore") from None
-    if not edk2.Edk2VarStore.probe(template):
-        raise BootOnceError(f"{template} is not a raw edk2 varstore")
-    store = edk2.Edk2VarStore(template)
+    try:
+        if not edk2.Edk2VarStore.probe(template):
+            raise BootOnceError(f"{template} is not a raw edk2 varstore")
+        store = edk2.Edk2VarStore(template)
+    except OSError as exc:
+        raise BootOnceError(
+            f"cannot read the varstore template {template}: "
+            f"{exc.strerror or exc}") from None
     varlist = store.get_varlist()
     varlist.set_boot_entry(BOOT_OPTION, BOOT_TITLE,
                            devpath.DevicePath(device_path))
     varlist.set_boot_next(BOOT_OPTION)
     partial = Path(dest).with_name(Path(dest).name + ".partial")
-    store.write_varstore(str(partial), varlist)
-    os.chmod(partial, 0o600)
-    os.replace(partial, dest)
+    try:
+        store.write_varstore(str(partial), varlist)
+        os.chmod(partial, 0o600)
+        os.replace(partial, dest)
+    except OSError as exc:
+        partial.unlink(missing_ok=True)
+        raise BootOnceError(
+            f"cannot write the varstore {dest}: {exc.strerror or exc}") from None

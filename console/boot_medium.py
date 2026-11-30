@@ -49,8 +49,13 @@ def stamp_path(overlay: Path) -> Path:
 def extract_with_7z(iso: str, member: str) -> bytes:
     """One file out of the medium's UDF tree. 7-Zip reads UDF; nothing in
     the Debian base or in xorriso does."""
-    proc = subprocess.run(["7z", "e", "-so", iso, member],
-                          capture_output=True, check=False)
+    try:
+        proc = subprocess.run(["7z", "e", "-so", iso, member],
+                              capture_output=True, check=False)
+    except OSError as exc:
+        raise GuestBuildError(
+            f"cannot run 7z to read {member} from {iso}: {exc.strerror or exc}"
+            " (package 7zip)") from None
     if proc.returncode != 0 or not proc.stdout:
         raise GuestBuildError(
             f"cannot extract {member} from {iso} with 7z "

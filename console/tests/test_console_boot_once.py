@@ -69,8 +69,10 @@ except (ImportError, FileNotFoundError) as exc:
     sys.exit(1)
 
 SECTOR = 2048
-PROMPT = b"P" * 1474560          # stands for efisys.bin (same size, as measured)
-NOPROMPT = b"N" * 1474560        # stands for efisys_noprompt.bin
+# Same size as the real pair (1474560 B, measured), NON-uniform content so a
+# shifted or repeated write cannot read back as correct.
+PROMPT = bytes((i * 7 + i // 2048) & 0xFF for i in range(1474560))
+NOPROMPT = bytes((i * 13 + 5 + i // 4096) & 0xFF for i in range(1474560))
 EFI_LBA = 536                    # where the LTSC medium has it (xorriso report)
 
 
@@ -206,6 +208,16 @@ with tempfile.TemporaryDirectory() as tmp:
     check("and a refusal leaves no overlay behind",
           boot_medium.boot_medium_path(tmp).exists(), False)
 
+# A missing 7z is a named refusal, never a traceback.
+_saved_path = os.environ.get("PATH", "")
+os.environ["PATH"] = "/nonexistent"
+try:
+    check_raises("a missing 7z binary is a GuestBuildError",
+                 steps.GuestBuildError,
+                 lambda: boot_medium.extract_with_7z("/m.iso", "x"))
+finally:
+    os.environ["PATH"] = _saved_path
+
 # The REAL tools, when present: the overlay, read back raw, is the medium with
 # that one region swapped - and nothing else.
 if shutil.which("qemu-img") and shutil.which("qemu-io"):
@@ -294,6 +306,13 @@ if edk2 is not None and os.path.exists(TEMPLATE):
 else:
     skipped.append("virt-firmware or the OVMF template absent: varstore not "
                    "seeded for real")
+
+with tempfile.TemporaryDirectory() as tmp:
+    check_raises("an unreadable varstore template is a BootOnceError",
+                 boot_once.BootOnceError,
+                 lambda: boot_once.seed_varstore(os.path.join(tmp, "absent.fd"),
+                                                 os.path.join(tmp, "V.fd"),
+                                                 BENCH_PATH))
 
 # --- domain.py arms the first boot right after define ---------------------- #
 try:
@@ -403,6 +422,30 @@ with tempfile.TemporaryDirectory() as tmp:
     check("medium is done after it ran", st["medium"].already_done(), True)
     check("and the overlay is handed to qemu each time",
           chowned, [str(steps.boot_medium_path(tmp))] * 2)
+
+# A provisioned console (media-less domain, right disk) needs no overlay: its
+# re-activation must neither read the 5 GB copy nor depend on 7z/qemu-io.
+with tempfile.TemporaryDirectory() as tmp:
+    regime = ("<domain><devices><hostdev mode='subsystem' type='pci'><source>"
+              "<address domain='0x0000' bus='0x03' slot='0x00' function='0x0'/>"
+              "</source></hostdev></devices></domain>")
+
+    def no_extract(iso, member):
+        raise AssertionError("the medium was read on a provisioned console")
+    st = {s.name: s for s in steps.plan_steps(
+        dict(ANSWERS, guest_workdir=tmp), {}, tmp,
+        virsh=FakeVirsh({"dumpxml": (0, regime), "domstate": (0, "shut off\n")}),
+        runner=Recorder(), size_of=lambda d: 2000 * 1024 ** 3,
+        pci_address_of=lambda d: "0000:03:00.0",
+        qemu_owner=lambda: (0, 0), chown=lambda *a: None,
+        definition_on_disk=lambda: False, varstore_exists=lambda: True,
+        extract=no_extract)}
+    try:
+        done = st["medium"].already_done()
+    except AssertionError as exc:
+        done = str(exc)
+    check("a provisioned console skips the medium step without reading it",
+          done, True)
 
 # --- the manifest carries the three tools ---------------------------------- #
 manifest = Path(CONSOLE, "nivuus-package.yaml").read_text().splitlines()

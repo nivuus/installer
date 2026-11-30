@@ -251,6 +251,11 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
     extract_kw = {"extract": extract} if extract else {}
 
     def medium_done() -> bool:
+        # A provisioned console (media-less domain on the right disk) needs
+        # no install medium at all: never rebuild the overlay for it, nor
+        # fail its re-activation over a tool only an install needs.
+        if domain.answer_iso_consumed():
+            return True
         if not boot_medium_current(source_iso, Path(boot_iso), **extract_kw):
             return False
         grant_qemu_access([Path(boot_iso)], qemu_owner(), chown)

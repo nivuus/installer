@@ -203,19 +203,30 @@ so the fix removes it:
    the varstore exists — a `define` whose seeding failed is replayed.
 **Bench, 2026-11-30, this host's OVMF 2025.02-8+deb13u1 (secboot code + MS
 varstore), a read-only copy of the real LTSC medium, an emulated NVMe whose
-ESP holds a signed loader (the rebuild shape)**: serial shows `BdsDxe:
+ESP holds a signed loader (the rebuild shape)** — `console/tests/bench_boot_once.py`,
+which runs the package's own `build_boot_medium()` / `seed_varstore()`, passes
+with both Debian's QEMU and `/opt/qemu-anti-detection`: serial shows `BdsDxe:
 starting Boot0099 "Windows install medium" from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x1,0xFFFF,0x0)`
-first, the Windows boot spinner follows with no key sent; after a QMP
-`system_reset` the next boot starts the NVMe option first. Booting
-`cdboot_noprompt.efi` or `bootmgr.efi` straight from the UDF tree
-(OVMF exposes it as `VenMedia(C5BD4D42-...)`) does NOT work — they need the
-El Torito device — and a short-form `\efi\boot\bootx64.efi` path resolves to
-the El Torito FAT, i.e. the prompting `cdboot.efi`. **Unproven**: libvirt
-(AppArmor/DAC labelling of the overlay's backing file), the passthrough
-NVMe, and Setup's own first reboot. And one named residual: a host crash
-after the first boot but before Setup's first reboot leaves `BootNext`
-consumed; a rebuild then boots the old Windows (a wipe falls through to
-the medium). Suite: `test_console_boot_once.py`.
+first, and after a QMP `system_reset` the NVMe option first. Left running with
+no key sent, the same first boot reaches the "Windows 11 Setup" window
+(within 7 min on the loaded host; the prompting medium answered by hand took
+4). With an unbootable disk, the reset falls through to the medium and Setup
+starts again — the residual below. Booting `cdboot_noprompt.efi` or
+`bootmgr.efi` straight from the UDF tree (OVMF exposes it as
+`VenMedia(C5BD4D42-...)`) does NOT work — they need the El Torito device —
+and a short-form `\efi\boot\bootx64.efi` path resolves to the El Torito FAT,
+i.e. the prompting `cdboot.efi`. `virt-aa-helper --dryrun` emits read rules
+for both the overlay and its backing file. **Unproven**: libvirt itself
+(accepting the pre-seeded varstore, DAC labelling of the backing file), the
+passthrough NVMe, the TPM, and Setup's own first reboot through to `ready`.
+**Named residuals**: (a) a host crash after the first boot but before Setup's
+first reboot leaves `BootNext` consumed, so a rebuild then boots the old
+Windows; (b) until `ready` redefines the domain without media, any boot where
+the disk does not boot re-enters unattended Setup (in wipe mode, a
+repartition) — the prompt used to block that; (c) why the twelve ENTERs
+missed on 2026-11-30 was never established, and no longer matters to this
+path. Do not deploy while an install is running: its old-shape domain names
+the raw copy, reads as half-defined, and `define` would refuse. Suite: `test_console_boot_once.py`.
 
 **THE 2026-08-28 IDENTITY FIX WAS ITSELF INERT IN PRODUCTION (found 2026-10-08).**
 `domain_defined()` checks the passthrough disk's PCI address against the
