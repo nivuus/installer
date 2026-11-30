@@ -655,7 +655,8 @@
 ]
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+  header-file: Authorization: Bearer test-token
 
 === states-one: states light.living_room
 --- exit 0
@@ -670,7 +671,8 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 }
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/light.living_room
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/light.living_room
+  header-file: Authorization: Bearer test-token
 
 === states-missing: states light.nowhere
 --- exit 1
@@ -681,7 +683,8 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
   "message": "Entity not found."
 }
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/light.nowhere
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/light.nowhere
+  header-file: Authorization: Bearer test-token
 
 === set-usage: set
 --- exit 1
@@ -704,7 +707,8 @@ Examples:
 }
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "state": "42",\n  "attributes": {\n    "unit_of_measurement": "\302\260C"\n  }\n}' http://ha.test:8123/api/states/sensor.test
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "state": "42",\n  "attributes": {\n    "unit_of_measurement": "\302\260C"\n  }\n}' http://ha.test:8123/api/states/sensor.test
+  header-file: Authorization: Bearer test-token
 
 === set-no-attrs: set sensor.test $'texte accentu\303\251'
 --- exit 0
@@ -714,7 +718,8 @@ curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ tes
 }
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "state": "texte accentu\303\251",\n  "attributes": {}\n}' http://ha.test:8123/api/states/sensor.test
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "state": "texte accentu\303\251",\n  "attributes": {}\n}' http://ha.test:8123/api/states/sensor.test
+  header-file: Authorization: Bearer test-token
 
 === call-usage: call light.living_room
 --- exit 1
@@ -738,7 +743,8 @@ Examples:
 }
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"light.living_room\"\} http://ha.test:8123/api/services/light/turn_on
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"light.living_room\"\} http://ha.test:8123/api/services/light/turn_on
+  header-file: Authorization: Bearer test-token
 
 === call-extra: call light.living_room turn_on \{\"brightness\":\ 255\}
 --- exit 0
@@ -748,7 +754,8 @@ curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ tes
 }
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "brightness": 255,\n  "entity_id": "light.living_room"\n}' http://ha.test:8123/api/services/light/turn_on
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "brightness": 255,\n  "entity_id": "light.living_room"\n}' http://ha.test:8123/api/services/light/turn_on
+  header-file: Authorization: Bearer test-token
 
 === service-usage: service light
 --- exit 1
@@ -771,7 +778,8 @@ Examples:
 }
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"light.living_room\"\} http://ha.test:8123/api/services/light/turn_on
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"light.living_room\"\} http://ha.test:8123/api/services/light/turn_on
+  header-file: Authorization: Bearer test-token
 
 === service-500: service light explode
 --- exit 1
@@ -782,7 +790,8 @@ curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ tes
   "message": "Service failed"
 }
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\} http://ha.test:8123/api/services/light/explode
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\} http://ha.test:8123/api/services/light/explode
+  header-file: Authorization: Bearer test-token
 
 === history-usage: history
 --- exit 1
@@ -814,7 +823,8 @@ Examples:
 ]
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/history/period/2023-11-13T22:13:20\?filter_entity_id=light.living_room\&minimal_response
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/history/period/2023-11-13T22:13:20\?filter_entity_id=light.living_room\&minimal_response
+  header-file: Authorization: Bearer test-token
 
 === history-days: history light.living_room 7d
 --- exit 0
@@ -830,7 +840,8 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 ]
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/history/period/2023-11-07T22:13:20\?filter_entity_id=light.living_room\&minimal_response
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/history/period/2023-11-07T22:13:20\?filter_entity_id=light.living_room\&minimal_response
+  header-file: Authorization: Bearer test-token
 
 === history-minutes: history light.living_room 30m
 --- exit 0
@@ -846,7 +857,8 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 ]
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/history/period/2023-11-14T21:43:20\?filter_entity_id=light.living_room\&minimal_response
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/history/period/2023-11-14T21:43:20\?filter_entity_id=light.living_room\&minimal_response
+  header-file: Authorization: Bearer test-token
 
 === history-bad: history light.living_room 2w
 --- exit 1
@@ -861,7 +873,8 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 2023-11-14 21:00:00 ERROR (MainThread) [test] something failed
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/error_log
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/error_log
+  header-file: Authorization: Bearer test-token
 
 === config: config
 --- exit 0
@@ -875,7 +888,8 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 }
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config
+  header-file: Authorization: Bearer test-token
 
 === events-usage: events
 --- exit 1
@@ -897,7 +911,8 @@ Examples:
 }
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"message\":\ \"Hello\"\} http://ha.test:8123/api/events/test_event
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"message\":\ \"Hello\"\} http://ha.test:8123/api/events/test_event
+  header-file: Authorization: Bearer test-token
 
 === template-usage: template
 --- exit 1
@@ -917,7 +932,8 @@ Examples:
 21.5
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "template": "{{ states(\\"sensor.temperature\\") }} \\"q\\" \\\\ \303\274"\n}' http://ha.test:8123/api/template
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "template": "{{ states(\\"sensor.temperature\\") }} \\"q\\" \\\\ \303\274"\n}' http://ha.test:8123/api/template
+  header-file: Authorization: Bearer test-token
 
 === raw-usage: raw
 --- exit 1
@@ -944,7 +960,8 @@ Examples:
 }
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config
+  header-file: Authorization: Bearer test-token
 
 === raw-post: raw /api/services/light/turn_on POST \{\"entity_id\":\ \"light.kitchen\"\}
 --- exit 0
@@ -954,7 +971,8 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 }
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"light.kitchen\"\} http://ha.test:8123/api/services/light/turn_on
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"light.kitchen\"\} http://ha.test:8123/api/services/light/turn_on
+  header-file: Authorization: Bearer test-token
 
 === raw-not-json: raw /api/not_json
 --- exit 1
@@ -963,7 +981,8 @@ curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ tes
 ^[[0;31mError: HTTP 400 from /api/not_json^[[0m
 plain text error body
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/not_json
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/not_json
+  header-file: Authorization: Bearer test-token
 
 === raw-unreachable: raw /api/unreachable
 --- exit 1
@@ -971,7 +990,8 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 --- stderr
 ^[[0;31mError: Failed to connect to Home Assistant at http://ha.test:8123/api/unreachable^[[0m
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/unreachable
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/unreachable
+  header-file: Authorization: Bearer test-token
 
 === dashboard-usage: dashboard
 --- exit 1
@@ -1189,7 +1209,8 @@ automation.kitchen_lights                     ^[[0;32mon      ^[[0m 2023-11-14 2
 automation.yaml_only                          ^[[0;31moff     ^[[0m never                —                YAML only
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+  header-file: Authorization: Bearer test-token
 ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
 ws url=ws://ha.test:8123/api/websocket token=test-token type=config/category_registry/list data={"scope": "automation"} program=32506bb98964eb4e
 
@@ -1206,7 +1227,8 @@ automation.kitchen_lights                     ^[[0;32mon      ^[[0m 2023-11-14 2
 automation.yaml_only                          ^[[0;31moff     ^[[0m never                —                YAML only
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+  header-file: Authorization: Bearer test-token
 ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
 
 === automation-list-down: automation list
@@ -1216,7 +1238,8 @@ ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_regis
 --- stderr
 ^[[0;31mError: Failed to fetch states^[[0m
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+  header-file: Authorization: Bearer test-token
 
 === automation-get-usage: automation get
 --- exit 1
@@ -1242,8 +1265,10 @@ Examples:
 }
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/1700000000001
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/1700000000001
+  header-file: Authorization: Bearer test-token
 
 === automation-get-full: automation get automation.kitchen_lights
 --- exit 0
@@ -1257,8 +1282,10 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 }
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/1700000000001
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/1700000000001
+  header-file: Authorization: Bearer test-token
 
 === automation-get-fallback: automation get integration_managed
 --- exit 0
@@ -1274,9 +1301,12 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 --- stderr
 ^[[1;33mConfig API unavailable for 'automation.integration_managed', returning entity state^[[0m
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.integration_managed
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/managed_cfg
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.integration_managed
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.integration_managed
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/managed_cfg
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.integration_managed
+  header-file: Authorization: Bearer test-token
 
 === automation-get-yaml: automation get yaml_only
 --- exit 1
@@ -1285,7 +1315,8 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 ^[[0;31mError: Could not get config ID for 'automation.yaml_only'^[[0m
 ^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.yaml_only
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.yaml_only
+  header-file: Authorization: Bearer test-token
 
 === automation-get-missing: automation get nowhere
 --- exit 1
@@ -1293,7 +1324,8 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 --- stderr
 ^[[0;31mError: Automation 'automation.nowhere' not found^[[0m
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.nowhere
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.nowhere
+  header-file: Authorization: Bearer test-token
 
 === automation-enable: automation enable kitchen_lights
 --- exit 0
@@ -1301,7 +1333,8 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 ^[[0;32mAutomation 'automation.kitchen_lights' enabled^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"automation.kitchen_lights\"\} http://ha.test:8123/api/services/automation/turn_on
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"automation.kitchen_lights\"\} http://ha.test:8123/api/services/automation/turn_on
+  header-file: Authorization: Bearer test-token
 
 === automation-enable-usage: automation enable
 --- exit 1
@@ -1317,7 +1350,8 @@ Usage: ha automation enable <entity_id>
 ^[[0;32mAutomation 'automation.kitchen_lights' disabled^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"automation.kitchen_lights\"\} http://ha.test:8123/api/services/automation/turn_off
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"automation.kitchen_lights\"\} http://ha.test:8123/api/services/automation/turn_off
+  header-file: Authorization: Bearer test-token
 
 === automation-disable-usage: automation disable
 --- exit 1
@@ -1333,7 +1367,8 @@ Usage: ha automation disable <entity_id>
 ^[[0;32mAutomation 'automation.kitchen_lights' triggered^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"automation.kitchen_lights\"\} http://ha.test:8123/api/services/automation/trigger
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"automation.kitchen_lights\"\} http://ha.test:8123/api/services/automation/trigger
+  header-file: Authorization: Bearer test-token
 
 === automation-trigger-usage: automation trigger
 --- exit 1
@@ -1360,8 +1395,10 @@ Tip: Use 'ha automation get <entity_id>' to see current config
 ^[[0;32mAutomation updated successfully^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/automation/config/1700000000001
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/automation/config/1700000000001
+  header-file: Authorization: Bearer test-token
 
 === automation-edit-file: automation edit kitchen_lights config.json
 --- exit 0
@@ -1369,8 +1406,10 @@ curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ tes
 ^[[0;32mAutomation updated successfully^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"From\ a\ file\"\,\ \"sequence\":\ \[\]\} http://ha.test:8123/api/config/automation/config/1700000000001
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"From\ a\ file\"\,\ \"sequence\":\ \[\]\} http://ha.test:8123/api/config/automation/config/1700000000001
+  header-file: Authorization: Bearer test-token
 
 === automation-edit-nofile: automation edit kitchen_lights nowhere.json
 --- exit 1
@@ -1378,7 +1417,8 @@ curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ tes
 --- stderr
 ^[[0;31mError: File not found: nowhere.json^[[0m
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+  header-file: Authorization: Bearer test-token
 
 === automation-edit-bad: automation edit kitchen_lights -
 --- stdin not json
@@ -1387,7 +1427,8 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 --- stderr
 ^[[0;31mError: Invalid JSON input^[[0m
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+  header-file: Authorization: Bearer test-token
 
 === automation-edit-500: automation edit kitchen_lights -
 --- env STUB_HTTP_STATUS=POST /api/config/automation/config/1700000000001=500
@@ -1400,8 +1441,10 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
   "result": "ok"
 }
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/automation/config/1700000000001
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/automation/config/1700000000001
+  header-file: Authorization: Bearer test-token
 
 === automation-rename-usage: automation rename kitchen_lights
 --- exit 1
@@ -1420,9 +1463,12 @@ Examples:
 ^[[0;32mAutomation renamed to 'Cuisine — lumières'^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/1700000000001
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "id": "1700000000001",\n  "alias": "Cuisine \342\200\224 lumi\303\250res",\n  "trigger": [],\n  "condition": [],\n  "action": []\n}' http://ha.test:8123/api/config/automation/config/1700000000001
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/1700000000001
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "id": "1700000000001",\n  "alias": "Cuisine \342\200\224 lumi\303\250res",\n  "trigger": [],\n  "condition": [],\n  "action": []\n}' http://ha.test:8123/api/config/automation/config/1700000000001
+  header-file: Authorization: Bearer test-token
 
 === automation-rename-nocfg: automation rename integration_managed New
 --- exit 1
@@ -1430,8 +1476,10 @@ curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ tes
 --- stderr
 ^[[0;31mError: Failed to get automation config^[[0m
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.integration_managed
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/managed_cfg
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.integration_managed
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/managed_cfg
+  header-file: Authorization: Bearer test-token
 
 === automation-category-usage: automation category
 --- exit 1
@@ -1634,7 +1682,8 @@ JSON format:
 ^[[0;32mAutomation created (config ID: 1700000000123)^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/automation/config/1700000000123
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/automation/config/1700000000123
+  header-file: Authorization: Bearer test-token
 
 === automation-create-file: automation create config.json
 --- exit 0
@@ -1642,7 +1691,8 @@ curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ tes
 ^[[0;32mAutomation created (config ID: 1700000000123)^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"From\ a\ file\"\,\ \"sequence\":\ \[\]\} http://ha.test:8123/api/config/automation/config/1700000000123
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"From\ a\ file\"\,\ \"sequence\":\ \[\]\} http://ha.test:8123/api/config/automation/config/1700000000123
+  header-file: Authorization: Bearer test-token
 
 === automation-create-bad: automation create -
 --- stdin {
@@ -1668,7 +1718,8 @@ Usage: ha automation delete <entity_id> [-y]
 Cancelled.
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+  header-file: Authorization: Bearer test-token
 
 === automation-delete-yes: automation delete kitchen_lights
 --- stdin yes
@@ -1678,8 +1729,10 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 ^[[0;32mAutomation 'automation.kitchen_lights' deleted^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-curl -s --connect-timeout 5 --max-time 30 -X DELETE -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/1700000000001
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X DELETE -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/1700000000001
+  header-file: Authorization: Bearer test-token
 
 === automation-delete-y: automation delete kitchen_lights -y
 --- exit 0
@@ -1687,8 +1740,10 @@ curl -s --connect-timeout 5 --max-time 30 -X DELETE -H Authorization:\ Bearer\ t
 ^[[0;32mAutomation 'automation.kitchen_lights' deleted^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-curl -s --connect-timeout 5 --max-time 30 -X DELETE -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/1700000000001
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X DELETE -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/1700000000001
+  header-file: Authorization: Bearer test-token
 
 === automation-trace-usage: automation trace
 --- exit 1
@@ -1710,7 +1765,8 @@ TIMESTAMP            STATE      EXECUTION      TRIGGER                        RU
 2023-11-14 21:00:05  ^[[0;32mstopped   ^[[0m finished       state of binary_sensor.motio   r1
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+  header-file: Authorization: Bearer test-token
 ws url=ws://ha.test:8123/api/websocket token=test-token type=trace/list data={"domain": "automation"} program=32506bb98964eb4e
 
 === automation-trace-none: automation trace integration_managed
@@ -1719,7 +1775,8 @@ ws url=ws://ha.test:8123/api/websocket token=test-token type=trace/list data={"d
 ^[[1;33mNo traces found for 'automation.integration_managed'^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.integration_managed
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.integration_managed
+  header-file: Authorization: Bearer test-token
 ws url=ws://ha.test:8123/api/websocket token=test-token type=trace/list data={"domain": "automation"} program=32506bb98964eb4e
 
 === automation-trace-fail: automation trace kitchen_lights
@@ -1730,7 +1787,8 @@ ws url=ws://ha.test:8123/api/websocket token=test-token type=trace/list data={"d
 Error: stubbed failure for trace/list
 ^[[0;31mError: WebSocket call failed for 'trace/list'^[[0m
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+  header-file: Authorization: Bearer test-token
 ws url=ws://ha.test:8123/api/websocket token=test-token type=trace/list data={"domain": "automation"} program=32506bb98964eb4e
 
 === automation-reload: automation reload
@@ -1739,7 +1797,8 @@ ws url=ws://ha.test:8123/api/websocket token=test-token type=trace/list data={"d
 ^[[0;32mAutomations reloaded^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\} http://ha.test:8123/api/services/automation/reload
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\} http://ha.test:8123/api/services/automation/reload
+  header-file: Authorization: Bearer test-token
 
 === script-usage: script
 --- exit 1
@@ -1777,7 +1836,8 @@ script.movie_time                             ^[[0;32moff     ^[[0m 2023-11-13 1
 script.running_one                            ^[[0;34mon      ^[[0m never                Running one
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+  header-file: Authorization: Bearer test-token
 
 === script-get-usage: script get
 --- exit 1
@@ -1801,8 +1861,10 @@ Examples:
 }
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/script/config/movie_time
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/script/config/movie_time
+  header-file: Authorization: Bearer test-token
 
 === script-get-missing: script get nowhere
 --- exit 1
@@ -1810,7 +1872,8 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 --- stderr
 ^[[0;31mError: Script 'script.nowhere' not found^[[0m
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.nowhere
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.nowhere
+  header-file: Authorization: Bearer test-token
 
 === script-trigger: script trigger script.movie_time
 --- exit 0
@@ -1818,7 +1881,8 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 ^[[0;32mScript 'script.movie_time' triggered^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"script.movie_time\"\} http://ha.test:8123/api/services/script/turn_on
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"script.movie_time\"\} http://ha.test:8123/api/services/script/turn_on
+  header-file: Authorization: Bearer test-token
 
 === script-trigger-usage: script trigger
 --- exit 1
@@ -1845,8 +1909,10 @@ Tip: Use 'ha script get <entity_id>' to see current config
 ^[[0;32mScript 'movie_time' updated successfully^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/script/config/movie_time
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/script/config/movie_time
+  header-file: Authorization: Bearer test-token
 
 === script-edit-bad: script edit movie_time -
 --- stdin nope
@@ -1855,7 +1921,8 @@ curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ tes
 --- stderr
 ^[[0;31mError: Invalid JSON input^[[0m
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
+  header-file: Authorization: Bearer test-token
 
 === script-create-usage: script create my_script
 --- exit 1
@@ -1884,7 +1951,8 @@ Example:
 ^[[0;32mScript created: script.my_script^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/script/config/my_script
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/script/config/my_script
+  header-file: Authorization: Bearer test-token
 
 === script-create-file: script create my_script config.json
 --- exit 0
@@ -1892,7 +1960,8 @@ curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ tes
 ^[[0;32mScript created: script.my_script^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"From\ a\ file\"\,\ \"sequence\":\ \[\]\} http://ha.test:8123/api/config/script/config/my_script
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"From\ a\ file\"\,\ \"sequence\":\ \[\]\} http://ha.test:8123/api/config/script/config/my_script
+  header-file: Authorization: Bearer test-token
 
 === script-delete-usage: script delete
 --- exit 1
@@ -1910,7 +1979,8 @@ Usage: ha script delete <entity_id> [-y]
 Cancelled.
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
+  header-file: Authorization: Bearer test-token
 
 === script-delete-y: script delete movie_time -y
 --- exit 0
@@ -1918,8 +1988,10 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 ^[[0;32mScript 'script.movie_time' deleted^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
-curl -s --connect-timeout 5 --max-time 30 -X DELETE -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/script/config/movie_time
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X DELETE -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/script/config/movie_time
+  header-file: Authorization: Bearer test-token
 
 === script-trace-usage: script trace
 --- exit 1
@@ -1939,7 +2011,8 @@ TIMESTAMP            STATE      EXECUTION      TRIGGER                        RU
 2023-11-13 19:30:00  ^[[0;32mstopped   ^[[0m finished       manual                         s1
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
+  header-file: Authorization: Bearer test-token
 ws url=ws://ha.test:8123/api/websocket token=test-token type=trace/list data={"domain": "script"} program=32506bb98964eb4e
 
 === script-trace-none: script trace running_one
@@ -1948,7 +2021,8 @@ ws url=ws://ha.test:8123/api/websocket token=test-token type=trace/list data={"d
 ^[[1;33mNo traces found for 'script.running_one'^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.running_one
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.running_one
+  header-file: Authorization: Bearer test-token
 ws url=ws://ha.test:8123/api/websocket token=test-token type=trace/list data={"domain": "script"} program=32506bb98964eb4e
 
 === script-reload: script reload
@@ -1957,7 +2031,8 @@ ws url=ws://ha.test:8123/api/websocket token=test-token type=trace/list data={"d
 ^[[0;32mScripts reloaded^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\} http://ha.test:8123/api/services/script/reload
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\} http://ha.test:8123/api/services/script/reload
+  header-file: Authorization: Bearer test-token
 
 === scene-usage: scene
 --- exit 1
@@ -1994,7 +2069,8 @@ scene.yaml_scene                         YAML scene
 scene.evening                            Évening — 夜
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+  header-file: Authorization: Bearer test-token
 
 === scene-get-usage: scene get
 --- exit 1
@@ -2022,8 +2098,10 @@ Examples:
 }
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/scene/config/1600000000002
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/scene/config/1600000000002
+  header-file: Authorization: Bearer test-token
 
 === scene-get-yaml: scene get yaml_scene
 --- exit 1
@@ -2032,7 +2110,8 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 ^[[0;31mError: Could not get config ID for 'scene.yaml_scene'^[[0m
 ^[[1;33mThis scene may be YAML-based (not editable via API)^[[0m
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.yaml_scene
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.yaml_scene
+  header-file: Authorization: Bearer test-token
 
 === scene-activate-usage: scene activate
 --- exit 1
@@ -2052,7 +2131,8 @@ Examples:
 ^[[0;32mScene 'scene.evening' activated^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"scene.evening\"\} http://ha.test:8123/api/services/scene/turn_on
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"scene.evening\"\} http://ha.test:8123/api/services/scene/turn_on
+  header-file: Authorization: Bearer test-token
 
 === scene-activate-transition: scene activate scene.evening --transition 5
 --- exit 0
@@ -2060,7 +2140,8 @@ curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ tes
 ^[[0;32mScene 'scene.evening' activated^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "entity_id": "scene.evening",\n  "transition": 5\n}' http://ha.test:8123/api/services/scene/turn_on
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "entity_id": "scene.evening",\n  "transition": 5\n}' http://ha.test:8123/api/services/scene/turn_on
+  header-file: Authorization: Bearer test-token
 
 === scene-activate-transition-missing: scene activate evening --transition
 --- exit 1
@@ -2093,8 +2174,10 @@ Tip: Use 'ha scene get <entity_id>' to see current config
 ^[[0;32mScene updated successfully^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/scene/config/1600000000002
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/scene/config/1600000000002
+  header-file: Authorization: Bearer test-token
 
 === scene-create-usage: scene create
 --- exit 1
@@ -2119,7 +2202,8 @@ JSON format:
 ^[[0;32mScene created (config ID: 1700000000123)^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/scene/config/1700000000123
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/scene/config/1700000000123
+  header-file: Authorization: Bearer test-token
 
 === scene-create-bad: scene create -
 --- stdin x
@@ -2145,7 +2229,8 @@ Usage: ha scene delete <entity_id> [-y]
 Cancelled.
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
+  header-file: Authorization: Bearer test-token
 
 === scene-delete-yes: scene delete evening
 --- stdin yes
@@ -2155,8 +2240,10 @@ curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test
 ^[[0;32mScene 'scene.evening' deleted^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
-curl -s --connect-timeout 5 --max-time 30 -X DELETE -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/scene/config/1600000000002
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
+  header-file: Authorization: Bearer test-token
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X DELETE -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/scene/config/1600000000002
+  header-file: Authorization: Bearer test-token
 
 === scene-reload: scene reload
 --- exit 0
@@ -2164,7 +2251,8 @@ curl -s --connect-timeout 5 --max-time 30 -X DELETE -H Authorization:\ Bearer\ t
 ^[[0;32mScenes reloaded^[[0m
 --- stderr
 --- requests
-curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\} http://ha.test:8123/api/services/scene/reload
+curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X POST -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\} http://ha.test:8123/api/services/scene/reload
+  header-file: Authorization: Bearer test-token
 
 === blueprint-usage: blueprint
 --- exit 1

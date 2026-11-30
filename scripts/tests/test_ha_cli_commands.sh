@@ -4,7 +4,9 @@
 # date, must print, exit and send exactly what the reference transcripts in
 # ha_cli/expected/ record. Those transcripts were taken from the single-file
 # CLI deployed on the host before it was split into scripts/ha + scripts/ha.d/,
-# so a refactor that changes behaviour shows up here as a diff.
+# so a refactor that changes behaviour shows up here as a diff. One intended
+# change has been recorded since: the token reaches curl as a header file
+# (`-H @<header-file>` plus its content), no longer on curl's argv.
 #
 # Also checks that the case table covers every dispatcher arm, and that the
 # entry point finds its modules through a symlink and from any directory.

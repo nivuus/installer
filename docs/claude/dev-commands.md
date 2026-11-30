@@ -53,7 +53,7 @@ python3 console/guest/retro_sync.py   # retrogaming (OPTIONAL): replay
 scripts/tests/test_pcie_wifi_link_guard.sh  # 16 assertions on a fake sysfs tree
 scripts/tests/test_hw_blackbox.sh           # 39 assertions on a fake hwmon/PCI/proc tree
 scripts/tests/test_net_rps_ecores.sh        # 20 assertions on a fake hybrid CPU
-scripts/tests/test_ha_cli_token.sh          # 22 assertions: where the HA token may come from
+scripts/tests/test_ha_cli_token.sh          # 24 assertions: where the HA token may come from, never curl argv
 scripts/tests/test_ha_cli_commands.sh       # 159 cases x2 (jq, no jq) against recorded transcripts
 console/tests/test_vm_wake_gate.py
 console/tests/test_handle_vm_start.sh       # 10 assertions on a fake virsh

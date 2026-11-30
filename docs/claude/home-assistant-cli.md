@@ -34,7 +34,9 @@ and subcommand, usage errors, HTTP 4xx/5xx/unreachable, WebSocket failures, conf
 a stub `curl`, a stub `python3` (logs the WebSocket type/data and a digest of the embedded Python
 program) and a frozen `date`, once with `jq` and once without, and diffs the result against
 `scripts/tests/ha_cli/expected/`. Those transcripts were recorded from the single-file host copy
-before the split; regenerate them (`ha_cli/record.sh <ha> jq|nojq`) only when a behaviour change
+before the split, then re-recorded once for an intended change: the token reaches curl as a header
+file (`-H @<(printf ...)`), never on its argv (`/proc/<pid>/cmdline` is world-readable), as in PR #68;
+`test_ha_cli_token.sh` asserts it. Regenerate them (`ha_cli/record.sh <ha> jq|nojq`) only when a behaviour change
 is intended. The suite also fails if a dispatcher arm has no case. Needs `jq`.
 
 Known behaviour kept as is by the split, to fix separately: `automation category`, `automation

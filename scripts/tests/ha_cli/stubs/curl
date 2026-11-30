@@ -7,7 +7,20 @@
 # A missing GET fixture answers 404; a missing write answers {"result":"ok"}.
 # STUB_HTTP_STATUS="<METHOD> <path>=<code>;..." overrides a status per case;
 # code 000 means "could not connect": no output at all, exit 7.
-printf 'curl' >> "$STUB_LOG"; printf ' %q' "$@" >> "$STUB_LOG"; echo >> "$STUB_LOG"
+# A header handed as a file (-H @file) is logged as @<header-file> in the
+# argv line and by its content on the next line: the descriptor number of a
+# process substitution is not part of the behaviour, what it carries is.
+headers="" prev=""
+printf 'curl' >> "$STUB_LOG"
+for a in "$@"; do
+    if [[ $prev == -H && $a == @* ]]; then
+        headers+="  header-file: $(cat "${a#@}")"$'\n'
+        a='@<header-file>'
+    fi
+    printf ' %q' "$a" >> "$STUB_LOG"
+    prev=$a
+done
+printf '\n%s' "$headers" >> "$STUB_LOG"
 method=GET url="${*: -1}"
 while (($# > 1)); do
     [[ $1 == -X ]] && { method=$2; shift; }

@@ -16,7 +16,6 @@ api_call() {
         --connect-timeout 5
         --max-time 30
         -X "$method"
-        -H "Authorization: Bearer ${HA_TOKEN}"
         -H "Content-Type: application/json"
         -w '\n%{http_code}'
     )
@@ -28,7 +27,13 @@ api_call() {
     # Make the call, discard stderr to avoid mixing curl errors with response
     # Use || true to prevent set -e from exiting on curl failure
     local raw_response
-    raw_response=$(curl "${args[@]}" "$url" 2>/dev/null) || true
+    # The token reaches curl as a header file (`-H @file`, curl >= 7.55),
+    # never in its argv, which any local user can read in /proc/<pid>/cmdline.
+    # printf is a builtin, so it does not expose the token either. The process
+    # substitution must sit on this line: its descriptor only lives for the
+    # duration of the command it appears in.
+    raw_response=$(curl -H @<(printf 'Authorization: Bearer %s\n' "$HA_TOKEN") \
+        "${args[@]}" "$url" 2>/dev/null) || true
 
     # Extract HTTP status code (last line) and body (everything before)
     local http_code body
