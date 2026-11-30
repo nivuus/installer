@@ -77,6 +77,8 @@ EOF
 chmod 600 ~/.config/nivuus/ha.conf
 ```
 
+`ha` refuse de démarrer si ce fichier n'appartient pas à l'utilisateur ou s'il est lisible par le groupe ou les autres. Le script ne contient aucun token par défaut : sans `HA_TOKEN` (environnement ou fichier), il s'arrête avant toute requête.
+
 **Variables:**
 - `HA_URL`: URL de votre instance Home Assistant (avec port)
 - `HA_TOKEN`: Long-lived access token créé à l'étape 3

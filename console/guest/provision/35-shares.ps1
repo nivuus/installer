@@ -100,17 +100,14 @@ foreach ($s in $Shares) {
 # Un montage CIFS que l hote tiendrait sur G$ est a remonter apres, sa
 # connexion d arbre SMB etant morte avec le volume.
 #
-# Le correctif durable reste A FAIRE, et il n a pas sa place dans ce script,
-# qui ne tourne qu au provisionnement. Deux pistes, la premiere etant le
-# pendant exact du reveil :
-#   - une tache planifiee sur evenement Kernel-Power 107 (« The system has
-#     resumed from sleep ») qui rejoue Restart-Service sur les quatre ;
-#   - une sonde cote hote dans vm-idle-shutdown.sh, qui porte deja trois blocs
-#     « Self-heal » : si Test-Path echoue alors que la VM tourne, redemarrer
-#     les services et le journaliser.
-# La regle a retenir pour l une comme pour l autre : SURVEILLER LA LETTRE, PAS
-# LE SERVICE. C est le raisonnement que ce script tient deja a la relecture
-# ci-dessus ; il manque seulement de le tenir APRES le provisionnement.
+# FIXED ON THE HOST SINCE 2026-11-30: guest/share_heal.py, run by
+# nivuus-guest-share-heal.timer, probes every share with real I/O after
+# every wake (new libvirt domain id) and every few minutes, and restarts
+# only the services whose letter does not answer. Why the host and not a
+# task on Kernel-Power 107, and why the session dies (virtiofs.exe sends
+# FUSE_INIT only from Start(), never on a power transition), is written in
+# that file's docstring. The rule it keeps is this one: WATCH THE LETTER,
+# NEVER THE SERVICE.
 #
 # CE N EST PLUS UNE HYPOTHESE : C EST ARRIVE. Le 2026-08-29, les quatre lettres
 # avaient de nouveau disparu, les quatre services se declarant Running. Vu du

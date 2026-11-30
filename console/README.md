@@ -82,9 +82,10 @@ what did not finish:
    `windows-admin.pass`, `apollo-ui.pass`) `guest/build.py` reads its secrets
    from, never on argv.
 2. **payload** — `guest/fetch_payload.py` fetches the offline driver/tool
-   binaries and copies `agent.exe` out of the package itself (see
-   "`agent.exe` ships inside this package" below) — the one binary in the
-   offline payload that is never downloaded. It also stages **winget** (App
+   binaries and stages the agent the `desk` package published (see
+   "`agent.exe` belongs to `desk`" below) — the one binary in the offline
+   payload that is never downloaded, and absent when `desk` is not
+   installed. It also stages **winget** (App
    Installer, pinned to `WINGET_VERSION`, with its offline licence and the
    three x64 frameworks mined out of the vendor's dependency zip): IoT
    Enterprise LTSC ships no Microsoft Store, and `provision/34-gaming-services.ps1`
@@ -122,8 +123,11 @@ opens that port at the very first provisioning stage, deliberately, so a
 later stage throwing still leaves a remote door open into the guest — the
 port only ever proves the guest is alive enough to accept a command, never
 that provisioning finished. The timer logs one of four states to the
-journal: `not_started`, `installing`, `failed` (past a 2h timeout with the
-marker still absent or stale), or `ready`. On `ready` it also redefines the
+journal: `not_started`, `installing`, `failed` (at once when the guest wrote
+a current `C:\nivuus\state\PROVISION.failed`, named with its stage and
+error; otherwise past a 2h timeout with the marker still absent or stale;
+the watch then re-checks every 30 min instead of stopping), or `ready`. On
+`ready` it also redefines the
 domain **without** either install medium (`domain.py define --replace
 --keyed-varstore`), so the next boot does not risk re-running Setup; the
 timer only stops itself once that redefinition has actually succeeded, not
@@ -200,13 +204,14 @@ Known gaps in this chain, named rather than hidden:
   fails the whole `payload` step. Wiring `packages/retro`'s own checkout
   onto the target (or overriding `--retro-src`) is unfinished work, not a
   hidden default that happens to work.
-- **The WinRM password-file path `guest-ready-watch.py` passes to
-  `winrm_exec.py` is deduced from the pipeline, never measured against a
-  real guest.** `GUEST_PASS_FILE` is hardcoded to
-  `/var/lib/nivuus/guest/secrets/windows-admin.pass` because that is where
-  `guest_steps.py`'s own `secrets` step writes it — reasoned from reading
-  both files side by side, not observed on a running install, since running
-  one is exactly what this whole chain is forbidden from doing (see above).
+- **The WinRM password-file path is deduced from the pipeline, never
+  measured against a real guest.** `console/guest_secrets.py` holds the one
+  path `guest_steps.py`'s `secrets` step writes the admin password to, and
+  `winrm_exec.py` (hence `guest-ready-watch.py`, `winvm` and
+  `retro_sync.py`) and `build.py` default to it — reasoned from the code, not
+  observed on a running install, since running one is exactly what this
+  whole chain is forbidden from doing (see above). A `guest_workdir` answer
+  other than the default is not followed: set `GUEST_PASS_FILE` then.
 
 ## The wizard's questions
 
@@ -223,27 +228,114 @@ what it took to actually build and boot the guest:
 | `apollo_password` | secret | the Apollo streaming UI's password |
 | `guest_workdir` | texte | where secrets/payload/the built ISO live, default `/var/lib/nivuus/guest` |
 
-## `agent.exe` ships inside this package
+## `agent.exe` belongs to `desk`
 
-`console/guest/payload/agent/agent.exe` is a **compiled** artefact — the
-Guacamole agent from `nivuus/desk` — vendored directly into this repository
-instead of being fetched or built. `fetch_payload.py` copies it into the
-offline payload tree at build time and verifies the copy's sha256 against
-the committed file; it is no longer "extracted from the current Windows VM
-before it is wiped", which used to mean a fresh machine — one that never ran
-that VM — had nothing to extract and could not install this console at all.
+`agent.exe` — the Windows agent of `nivuus/desk` — has **one owner, the
+`desk` package**. `desk` builds it and publishes it in its own deployed tree,
+next to a manifest it writes last:
 
-**This is a deliberate, reviewed trade-off, not the natural home for this
-file.** `agent.exe` logically belongs to `nivuus/desk`, and no source
-checkout of that repository exists on this machine, so this package cannot
-build it from source and instead carries the binary directly. Two costs come
-with that: this repository now duplicates ownership of an artefact that is
-not its own, and the vendored copy **will drift** on every new agent
-version, since nothing here rebuilds or re-syncs it automatically — bumping
-it is a manual step, easy to forget. It also freezes ~11 MB into this
-repository's git history, permanently. See
-`console/guest/payload/agent/README.md` for the measured size/sha256 of the
-version currently vendored.
+```
+/opt/nivuus/desk/agent/agent.exe
+/opt/nivuus/desk/agent/agent.manifest.json   {"schema": 1, "file": "agent.exe", "sha256": …, "size": …, "desk_version": …}
+```
+
+This package carries no copy of it (the 20 MB binary once tracked under
+`guest/payload/agent/` is gone, and so is the sha256 pinned in
+`fetch_payload.py`). `console/desk_agent.py` is the single place that names
+the location and reads the manifest; `guest/fetch_payload.py`,
+`guest/build.py` and the `payload` predicate of `guest_steps.py` all go
+through it, **at the moment a payload is staged**:
+
+| State on the host | What happens |
+|---|---|
+| `desk` not installed, nothing published | The agent is **skipped, and said so**: `fetch_payload.py` removes any `payload/agent/` left by an earlier run, `build.py` renders `config/agent.psd1` with `Enabled = $false`, stage 40 prints why and exits 0, stage 99 does not check the agent. A console without `desk` is a valid machine. |
+| manifest present | The binary is verified against the manifest (size, sha256) before it is copied, the copy is verified again, the manifest is staged last. `build.py` refuses a staged `agent.exe` that is not the published one, writes the digest into `config/agent.psd1`, and stage 40 compares the file it copied onto `C:` with that digest. |
+| anything else (`desk` installed with nothing published, a binary without manifest, an unreadable manifest, a hash mismatch) | **Refused by name.** Never a fallback to another binary. |
+
+**Ordering.** Nothing of the agent lives in this package's tree, so
+`nivuus update console` can neither lose nor revert it; and because the
+`payload` predicate compares the staged manifest with the published one each
+time it is asked, an agent republished by `nivuus update desk` makes the next
+activation of `console` restage it. The only order this relies on is
+"`desk` has published before a payload is staged". The engine guarantees it
+for updates of an installed machine (the agent was published by an earlier
+`desk` activation) but **not at first boot**: `nivuus-package-activate@.service`
+orders nothing between packages, so `console`'s first activation can reach
+the `payload` step before `desk`'s has published. It then stops with
+"the desk package is installed but has not published its agent" and is
+retried at the next boot (the activation stamp is only written on success).
+Closing that gap needs `desk` to publish from its `install` hook — which
+runs in dependency order, before any activation — from a binary prebuilt by
+its release pipeline; that is not there yet.
+
+The format and the path are a contract between two repositories:
+`tests/fixtures/agent-publication-contract.json` is the same file in both,
+pinned by sha256 in `tests/test_console_desk_agent.py` here and in
+`tests/test_desk_agent_contract.py` there.
+
+### A new release reaching a guest that is already provisioned
+
+Provisioning copies the agent once. Later desk releases reach the running
+guest through `guest/agent_sync.py`, run by `nivuus-guest-agent-sync.service`.
+That service is triggered by a timer every 5 minutes, which is what
+guarantees convergence, since the guest is hibernated most of the time. A
+path unit on the manifest also triggers it, so a release lands at once when
+the guest is up. The binary and `guest/update-agent.ps1` are staged on the
+Console share (`/media/data/Console/.nivuus-agent`, which the guest sees as
+`G:`). The script then runs in the guest as a single transaction:
+
+1. Copy the binary to `C:` and verify that copy against the manifest.
+2. Stop the `guacamole-agent` task and every `agent.exe`.
+3. Swap the binary with `[IO.File]::Replace`, keeping `agent.exe.previous`.
+4. Start the task, so the agent comes back in the logged-on session.
+5. Probe its health. The supervisor must be alive and hold its connection
+   to the `SIGNALING_URL` read from the live `run-agent.ps1`, and still do
+   so after 60 s.
+6. If the probe fails, or anything throws, roll back to
+   `agent.exe.previous` and keep the failed binary as `agent.exe.rejected`.
+
+`run-agent.ps1`, which carries the enrolment secret, is never touched.
+
+When the pass cannot go ahead, it waits:
+
+- The guest is off, hibernated, or not answering WinRM yet.
+- Nobody is logged on yet.
+- The platform is down.
+- A Moonlight session is in progress.
+
+Each of these is a *deferral*. It is logged once, when it begins, and the
+next tick retries. A rolled-back binary is held until desk publishes another
+one. A guest whose agent this host never installed waits for one
+`agent_sync.py --adopt`. `--dry-run` says what would happen. `--reject` holds
+the published binary and restores `agent.exe.previous` when the operator
+finds a fault the probe cannot see, such as capture, audio, microphone or
+gamepad. State is kept in `/var/lib/nivuus/guest-agent-sync.json`.
+
+Tests:
+
+- `tests/test_console_agent_sync.py` covers the host side.
+- `make -C console test-guest-ps` runs the real script under pwsh against
+  `tests/fake_guest_agent.ps1`.
+
+### The virtio-fs shares after a wake from hibernation
+
+A wake from S4 runs a new QEMU and new `virtiofsd` processes, while Windows
+resumes the previous `virtiofs.exe` services, still `Running` on a FUSE
+session that no longer exists: `E:` to `H:` stay listed but nothing opens
+through them, silently. The host brings them back: `guest/share_heal.py`, run by `nivuus-guest-share-heal.timer`
+(every 30 s), contacts the guest once per boot of it (each resume is a new
+libvirt domain id) and every 5 minutes after, reads one directory entry
+through every share the domain declares (`guest/share-heal.ps1`, sent inline
+over WinRM because the share itself may be dead), and restarts only the
+`NivuusShare_*` services whose letter does not answer. Each outcome is one
+`share-heal:` journal line; a share still dead after its restart keeps the
+unit failed until a later look (5 minutes on) finds it answering. `--dry-run` says what it would restart.
+State is kept in `/var/lib/nivuus/guest-share-heal.json`. The reasoning, with
+its sources, is the module's docstring.
+
+Tests: `tests/test_console_share_heal.py` (decisions and seams) and
+`tests/test_share_heal.ps1` (the guest script, in `make -C console
+test-guest-ps`).
 
 ## Limites connues
 
