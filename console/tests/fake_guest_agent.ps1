@@ -20,6 +20,8 @@
       crash      exits at once
       flaky      connects, then dies at its second look at the process table, i.e. within the stability window
 
+    A run-agent.ps1 containing BROKEN-LAUNCHER starts nothing at all.
+
     $Fake.StartThrows makes the next N starts throw, as a Task Scheduler
     refusing them would.
 
@@ -41,6 +43,12 @@ $global:Fake = @{
 function global:Fake-Launch {
     $kind = ((Get-Content -Path $Fake.Exe -Raw) -split '\s+')[0]
     [void]$Fake.Events.Add("launch $kind")
+    # A launcher that cannot start the agent (run-agent.ps1 throwing before it
+    # writes the session file): nothing runs, as with a real one.
+    $launcher = Join-Path (Split-Path -Parent $Fake.Exe) 'run-agent.ps1'
+    if ((Test-Path $launcher) -and ((Get-Content -Path $launcher -Raw) -match 'BROKEN-LAUNCHER')) {
+        $Fake.TaskState = 'Ready'; return
+    }
     New-Item -ItemType Directory -Force -Path $Fake.StateDir | Out-Null
     Set-Content -Path (Join-Path $Fake.StateDir 'agent-session.txt') -Value '1' -NoNewline
     if ($kind -eq 'crash') { $Fake.TaskState = 'Ready'; return }

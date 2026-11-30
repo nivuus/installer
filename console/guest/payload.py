@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MARKER_NAME = "PAYLOAD.id"
-PROVISION_VERSION = "B4"
+PROVISION_VERSION = "B5"
 TARGET_BUILD = "26100"
 
 
@@ -71,6 +71,10 @@ REQUIRED_BINARIES = [
     ("steam", "SteamSetup.exe", "Steam installer"),
     ("virtio/netkvm", "*.inf", "NetKVM virtio-net driver"),
     ("winfsp", "*.msi", "WinFsp installer (virtiofs depends on it)"),
+    # smartctl for the passed-through NVMe, which only the guest can read
+    # (see pinned_installers.py). Pinned, so required like the other two.
+    ("smartmontools", "smartmontools-*.win32-setup.exe",
+     "smartmontools installer (SMART of the passed-through NVMe)"),
     # winget and its x64 frameworks. Not optional and not behind a toggle:
     # Gaming Services is installed by default, LTSC ships no Store, and
     # winget's msstore source is the only client measured to reach it.
@@ -340,6 +344,9 @@ def verify_staged(dest_root: Path) -> None:
         # posement que l'option n'est pas cochee.
         "provision/assets/retro-status.ps1",
         "provision/assets/retro-7zr.ps1",
+        # Called by 38-smartmontools.ps1 AND staged by the host's
+        # smartmontools_sync.py: one install transaction for both paths.
+        "provision/assets/smartmontools.ps1",
         "assets/wallpaper.png",
         "probe/advanced-color.ps1",
         "config/sunshine.conf",
@@ -354,9 +361,17 @@ def verify_staged(dest_root: Path) -> None:
             raise PayloadError(f"staged payload is missing or empty: {rel}")
     # Required above, so it is there: the staged toggle is the same one the
     # guest will read, and it alone says whether drivers/retro/ is required.
+    agent = agent_enabled(dest_root / "config")
+    # 40-agent.ps1 lays it next to run-agent.ps1, which refuses to start
+    # without it (console/agent_identity.py).
+    identity = dest_root / "config" / "agent-env.psd1"
+    if agent and (not identity.is_file() or identity.stat().st_size == 0):
+        raise PayloadError("staged payload is missing or empty: "
+                           "config/agent-env.psd1 (config/agent.psd1 says "
+                           "Enabled = $true)")
     missing = missing_binaries(dest_root / "drivers",
                                retro=retro_enabled(dest_root / "config"),
-                               agent=agent_enabled(dest_root / "config"))
+                               agent=agent)
     if missing:
         raise PayloadError(
             "staged payload is incomplete:\n  - "

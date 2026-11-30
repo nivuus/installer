@@ -55,6 +55,10 @@ if ($agentHash -ne $agentConfig.Sha256) {
 Write-Host "desk agent $($agentConfig.DeskVersion), sha256 $agentHash"
 Copy-Item -Path (Join-Path $PayloadRoot 'provision\assets\run-agent.ps1') `
           -Destination (Join-Path $AgentDir 'run-agent.ps1') -Force
+# The launcher's data: platform URL and enrolment, rendered by the build from
+# desk's environment file. run-agent.ps1 refuses to start without it.
+Copy-Item -Path (Join-Path $PayloadRoot 'config\agent-env.psd1') `
+          -Destination (Join-Path $AgentDir 'agent-env.psd1') -Force
 
 # Stop a still-running previous instance before touching the task
 # definition. Unregister-ScheduledTask below removes the task object but does
