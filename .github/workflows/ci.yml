@@ -85,3 +85,16 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+  guest-powershell:
+    name: Guest PowerShell suites
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # pwsh is preinstalled on ubuntu-latest (runner-images Ubuntu 24.04,
+      # PowerShell 7.6.x). The target fails, never skips, without it. These
+      # suites run the REAL guest scripts (update-agent.ps1, share-heal.ps1,
+      # assets/smartmontools.ps1) against fakes of the Windows-only commands;
+      # they are plain scripts, not Pester. PowerShell 7 here, 5.1 on the
+      # guest: 5.1-only behaviour is not reproduced by this job.
+      - name: Run the guest PowerShell suites
+        run: pwsh -Version && make -C console test-guest-ps
