@@ -1,0 +1,7 @@
+{
+  "entity_id": "scene.yaml_scene",
+  "state": "scening",
+  "attributes": {
+    "friendly_name": "YAML scene"
+  }
+}

@@ -1,72 +1,74 @@
 <#
-    Replace the desk agent of an ALREADY PROVISIONED guest, as one guest-side
-    transaction. Run by console/guest/agent_sync.py on the host, through
-    WinRM, from the Console share where the host staged this script and the
-    binary:
+    Bring the desk agent of an ALREADY PROVISIONED guest to what the host
+    wants, as one guest-side transaction. Run by console/guest/agent_sync.py
+    on the host, through WinRM, from the Console share where the host staged
+    this script and the files it delivers:
 
         powershell -NoProfile -ExecutionPolicy Bypass -File <share>\update-agent.ps1 `
-            -Source <share>\agent-<sha256>.exe -Sha256 <sha256> -DeskVersion <v>
+            -Sha256 <sha256> -DeskVersion <v> [-Source <share>\agent-<sha256>.exe] `
+            [-LauncherSource <share>\run-agent.ps1 -LauncherSha256 <sha256>] `
+            [-IdentitySource <share>\agent-env.psd1 -IdentitySha256 <sha256>]
         ... -Sha256 <rejected sha256> -DeskVersion <v> -Rollback
+        ... -Sha256 <sha256> -DeskVersion <v> -Prune
 
-    provision/40-agent.ps1 lays the agent down ONCE, at provisioning. This
-    script is what makes a later desk release reach the same guest. It
-    touches agent.exe and nothing else: run-agent.ps1 (which carries the
-    platform enrolment, AGENT_VM / AGENT_SECRET) and the scheduled task are
-    left exactly as they are, and the agent is restarted through that task,
-    so it comes back in session 1 the way every logon starts it.
+    It owns three files of C:\nivuus\agent, the PARTS: agent.exe (desk's
+    binary), run-agent.ps1 (the launcher, code from this repository) and
+    agent-env.psd1 (the launcher's data: platform URL and enrolment, rendered
+    from desk's environment file - console/agent_identity.py). Each part
+    keeps exactly one rollback copy (<part>.previous) and the last copy
+    rejected by the probe (<part>.rejected); the scheduled task is never
+    touched, and the agent is restarted through it, so it comes back in
+    session 1 the way every logon starts it.
 
-    Why ONE transaction in the guest rather than a sequence of WinRM calls
-    driven from the host: the window without an agent must not depend on the
-    host staying alive. Everything slow (copy, hash) happens while the old
-    agent still runs; the window is stop -> rename -> start.
+    RETENTION is this script's too: any other "<part>.<suffix>" in that
+    directory (hand-made backups, an interrupted agent.exe.new) is removed at
+    the end of every pass that leaves a healthy agent, and by -Prune alone.
+    Nothing outside the three part names is ever touched.
 
-    The order, and what each step protects:
+    ONE transaction in the guest rather than WinRM calls driven from the
+    host: the window without an agent must not depend on the host staying
+    alive. Everything slow (copy, hash) happens while the old agent runs.
 
-      1. a named mutex: two passes never interleave (a host timer tick and a
-         manual run, or a pass whose host client died and a new one).
-      2. nothing provisioned yet (no agent.exe or no task) -> DEFERRED.
-         Provisioning installs the agent itself. Nobody logged on yet (a
-         cold boot answers WinRM before autologon) -> DEFERRED.
-      3. the platform endpoint, read from the LIVE run-agent.ps1. No endpoint,
-         no health check, so no swap -> REFUSED.
-      4. already the published binary and running -> done.
-      5. the platform does not accept connections -> DEFERRED. A health check
-         against a platform that is down would reject a good binary. Then,
-         already the published binary but not running (a previous pass
-         interrupted between stop and start) -> start it, and stop there.
-      6. copy to agent.exe.new on C: and hash THAT copy. The share is
-         writable by the guest, so its file proves nothing.
-      7. stop the task, then every agent.exe at this path (the supervisor
-         first: it respawns its children), and wait for none to be left.
-      8. [IO.File]::Replace: agent.exe.new becomes agent.exe and the old
-         binary becomes agent.exe.previous (exactly one rollback copy).
+      1. a named mutex: two passes never interleave.
+      2. nothing provisioned yet (no agent.exe or no task) -> DEFERRED; nobody
+         logged on yet (a cold boot answers WinRM before autologon) ->
+         DEFERRED.
+      3. the platform endpoint, from the agent-env.psd1 this pass installs,
+         else the installed one, else the SIGNALING_URL line of a launcher
+         older than agent-env.psd1. None -> REFUSED.
+      4. every part already as wanted and the agent healthy -> done.
+      5. the platform does not accept connections -> DEFERRED (a probe now
+         would reject good parts). Every part as wanted but no agent
+         running -> start it, and stop there.
+      6. copy each differing part to <part>.new on C: and hash THAT copy (the
+         share is writable by the guest, its file proves nothing).
+      7. stop the task, then every agent.exe at this path, and wait.
+      8. [IO.File]::Replace each: <part>.new becomes <part>, the old one
+         <part>.previous (a part the guest never had is simply moved in).
       9. start the task, then the health probe (below).
-     10. unhealthy -> roll back: the new binary is kept as agent.exe.rejected
-         for diagnosis, agent.exe.previous goes back in place, the task is
-         started again and probed again.
-     Anything that throws after the stop (a locked file, a start the Task
-     Scheduler refuses) is caught: the previous binary goes back if the swap
-     happened, and the task is started in every case.
+     10. unhealthy -> roll back every swapped part: the new one is kept as
+         <part>.rejected, <part>.previous goes back, start, probe again.
+     Anything that throws after the stop is caught: swapped parts go back
+     and the task is started in every case.
 
     -Rollback (agent_sync.py --reject): the operator found the new agent
     broken in a way the probe cannot see. agent.exe must still be the
     rejected -Sha256; agent.exe.previous goes back in place as in step 10.
 
-    THE HEALTH PROBE, the same one before and after a swap: run-agent.ps1
-    wrote agent-session.txt for this start (it writes it just before it
-    invokes the agent; it is removed before every start), a supervisor (an agent.exe at this path whose parent
-    is not an agent.exe) runs in the logged-on session, it holds an ESTABLISHED TCP
-    connection to the platform endpoint, and the same PID still does after
-    the stability window. It proves the agent started, reached the platform
-    and stayed. It does NOT prove capture, audio, microphone or gamepad: no
-    signal for those exists without a client session.
+    THE HEALTH PROBE: run-agent.ps1 wrote agent-session.txt for this start
+    (removed before every start), one supervisor (an agent.exe at this path
+    whose parent is not an agent.exe) runs in the logged-on session, holds an
+    ESTABLISHED TCP connection to the platform endpoint, and the same PID
+    still does after the stability window. It does NOT prove capture, audio,
+    microphone or gamepad, nor that the platform ACCEPTED the enrolment: a
+    wrong AgentSecret is caught only if the platform closes the connection.
 
     Exit codes (the host maps them, see agent_sync.py):
-      0 updated   10 already current   20 deferred   30 refused
-      40 rolled back (the previous agent runs again)
-      50 rollback failed: the previous binary is back in place but does not
-         pass the probe either
-    The last line of output is always "RESULT <word> <detail>".
+      0 updated or pruned   10 already current   20 deferred   30 refused
+      40 rolled back (the previous parts run again)
+      50 rollback failed: the previous parts are back but fail the probe too
+    The last line of output is always "RESULT <word> <detail>". No line ever
+    carries the content of agent-env.psd1.
 
     Windows PowerShell 5.1 syntax only: no ternary, no ?? / ?., no ::new().
 #>
@@ -74,7 +76,12 @@ param(
     [Parameter(Mandatory = $true)][string]$Sha256,
     [Parameter(Mandatory = $true)][string]$DeskVersion,
     [string]$Source,
+    [string]$LauncherSource,
+    [string]$LauncherSha256,
+    [string]$IdentitySource,
+    [string]$IdentitySha256,
     [switch]$Rollback,
+    [switch]$Prune,
     [string]$AgentDir = 'C:\nivuus\agent',
     [string]$StateDir = 'C:\nivuus\state',
     [string]$TaskName = 'guacamole-agent',
@@ -87,11 +94,21 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $Exe = Join-Path $AgentDir 'agent.exe'
-$New = "$Exe.new"
-$Previous = "$Exe.previous"
-$Rejected = "$Exe.rejected"
 $Launcher = Join-Path $AgentDir 'run-agent.ps1'
+$IdentityFile = Join-Path $AgentDir 'agent-env.psd1'
 $SessionFile = Join-Path $StateDir 'agent-session.txt'
+# The files retention removes. agent_sync_guest.py's probe lists the same
+# set; test_console_agent_sync.py pins the two patterns equal.
+$StrayPattern = '^(agent\.exe|run-agent\.ps1|agent-env\.psd1)\.(?!(previous|rejected)$).+$'
+
+function New-Part([string]$Path, [string]$From, [string]$Want) {
+    New-Object psobject -Property @{
+        Path = $Path; Name = (Split-Path -Leaf $Path); From = $From
+        Want = $Want.ToLowerInvariant(); Had = $false }
+}
+$Parts = @(New-Part $Exe $Source $Sha256)
+if ($LauncherSha256) { $Parts += New-Part $Launcher $LauncherSource $LauncherSha256 }
+if ($IdentitySha256) { $Parts += New-Part $IdentityFile $IdentitySource $IdentitySha256 }
 
 function Finish([int]$Code, [string]$Word, [string]$Detail) {
     Write-Output "RESULT $Word $Detail"
@@ -136,13 +153,25 @@ function Test-Connected([int]$ProcessId, $Endpoint) {
 }
 
 # The endpoint the agent must reach, from the launcher that really runs.
+# The endpoint the agent must reach: from the agent-env.psd1 this pass
+# installs, else the installed one, else a launcher older than agent-env.psd1
+# that carried its own SIGNALING_URL line.
 function Read-Endpoint {
-    if (-not (Test-Path $Launcher)) { return $null }
-    $text = Get-Content -Path $Launcher -Raw -Encoding UTF8
-    $m = [regex]::Match($text, "(?m)^\s*\`$env:SIGNALING_URL\s*=\s*'wss?://([^:/']+):(\d+)")
+    $url = $null
+    foreach ($data in @($IdentitySource, $IdentityFile)) {
+        if ($data -and (Test-Path $data)) {
+            $url = (Import-PowerShellDataFile -Path $data).SignalingUrl
+            break
+        }
+    }
+    if (-not $url -and (Test-Path $Launcher)) {
+        $text = Get-Content -Path $Launcher -Raw -Encoding UTF8
+        $m = [regex]::Match($text, "(?m)^\s*\`$env:SIGNALING_URL\s*=\s*'(wss?://[^']+)'")
+        if ($m.Success) { $url = $m.Groups[1].Value }
+    }
+    $m = [regex]::Match([string]$url, '^wss?://([^:/]+):(\d+)')
     if (-not $m.Success) { return $null }
     $hostName = $m.Groups[1].Value
-    $addresses = @()
     $parsed = $null
     if ([System.Net.IPAddress]::TryParse($hostName, [ref]$parsed)) {
         $addresses = @($parsed.ToString())
@@ -241,21 +270,36 @@ function Start-Agent {
     Start-ScheduledTask -TaskName $TaskName
 }
 
-# Put the binary held in $From back as agent.exe, keep what was there as
-# agent.exe.rejected, start it and probe it. Used by the automatic rollback
-# and by the operator's -Rollback.
-function Restore-Agent([string]$From, [string]$Why) {
+function Test-PartCurrent($Part) {
+    (Test-Path $Part.Path) -and ((Get-FileSha $Part.Path) -eq $Part.Want)
+}
+
+function Remove-Strays {
+    $gone = @()
+    foreach ($f in @(Get-ChildItem -LiteralPath $AgentDir -File | Where-Object { $_.Name -match $StrayPattern })) {
+        Remove-Item -LiteralPath $f.FullName -Force
+        $gone += $f.Name
+    }
+    if ($gone.Count -gt 0) { Step "retention removed: $($gone -join ', ')" }
+}
+
+# Put back every swapped part (its .previous, or nothing for a part the guest
+# never had), keep the refused one as .rejected, start and probe.
+function Restore-Parts($Swapped, [string]$Why) {
     $stopWhy = Stop-Agent
     if ($null -ne $stopWhy) {
         Finish 50 'rollback-failed' "$Why; the agent could not be stopped for the rollback: $stopWhy"
     }
-    [System.IO.File]::Replace($From, $Exe, $Rejected)
+    foreach ($p in $Swapped) {
+        if ($p.Had) { [System.IO.File]::Replace("$($p.Path).previous", $p.Path, "$($p.Path).rejected") }
+        else { Move-Item -LiteralPath $p.Path -Destination "$($p.Path).rejected" -Force }
+    }
     Start-Agent
     $back = Test-Health $endpoint
     if ($null -ne $back) {
-        Finish 50 'rollback-failed' "$Why; the previous binary is back in place but fails the probe too ($back)"
+        Finish 50 'rollback-failed' "$Why; the previous parts are back in place but fail the probe too ($back)"
     }
-    Finish 40 'rolled-back' "$Why; the previous agent $(Get-FileSha $Exe) runs again, the rejected binary is $Rejected"
+    Finish 40 'rolled-back' "$Why; the previous agent $(Get-FileSha $Exe) runs again, the refused parts are kept as .rejected"
 }
 
 # --- 1. one pass at a time --------------------------------------------------
@@ -263,12 +307,16 @@ $mutex = New-Object System.Threading.Mutex($false, 'Global\nivuus-agent-update')
 if (-not $mutex.WaitOne(0)) {
     Finish 20 'deferred' 'another agent update is running in this guest'
 }
-$swapped = $false
+$swapped = @()
 try {
     # --- 2. provisioned and logged on? --------------------------------------
     $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
     if (-not (Test-Path $Exe) -or -not $task) {
         Finish 20 'deferred' "the guest is not provisioned with an agent yet ($Exe or task $TaskName missing)"
+    }
+    if ($Prune) {
+        Remove-Strays
+        Finish 0 'pruned' "only the current parts and their .previous / .rejected copies are left in $AgentDir"
     }
     $Session = Get-InteractiveSession
     if ($null -eq $Session) {
@@ -278,105 +326,120 @@ try {
     # --- 3. what the probe will measure -------------------------------------
     $endpoint = Read-Endpoint
     if ($null -eq $endpoint) {
-        Finish 30 'refused' "no SIGNALING_URL ws://host:port line in $Launcher, so no health check is possible; nothing was changed"
+        Finish 30 'refused' "no platform endpoint in agent-env.psd1 nor in $Launcher, so no health check is possible; nothing was changed"
     }
-    $want = $Sha256.ToLowerInvariant()
     $current = Get-FileSha $Exe
 
     # --- the operator's rollback --------------------------------------------
     if ($Rollback) {
+        $want = $Sha256.ToLowerInvariant()
         if ($current -ne $want) {
             Finish 30 'refused' "agent.exe is $current, not the rejected ${want}: nothing to roll back"
         }
-        if (-not (Test-Path $Previous)) {
-            Finish 30 'refused' "no $Previous to roll back to"
+        if (-not (Test-Path "$Exe.previous")) {
+            Finish 30 'refused' "no $Exe.previous to roll back to"
         }
         if (-not (Test-Listening $endpoint)) {
             Finish 20 'deferred' "the platform at $($endpoint.Host):$($endpoint.Port) accepts no connection"
         }
-        Restore-Agent $Previous "desk $DeskVersion ($want) rejected by the operator"
+        $Parts[0].Had = $true
+        Restore-Parts @($Parts[0]) "desk $DeskVersion ($want) rejected by the operator"
     }
 
     # --- 4. already current -------------------------------------------------
-    if ($current -eq $want -and (Test-RunningNow $endpoint)) {
-        Remove-Item -Path $New -Force -ErrorAction SilentlyContinue
-        Finish 10 'already' "agent.exe is already desk $DeskVersion ($want) and runs"
+    $changing = @($Parts | Where-Object { -not (Test-PartCurrent $_) })
+    $names = ($changing | ForEach-Object { $_.Name }) -join ', '
+    if ($changing.Count -eq 0 -and (Test-RunningNow $endpoint)) {
+        Remove-Strays
+        Finish 10 'already' "agent.exe is already desk $DeskVersion ($($Parts[0].Want)), its launcher is current, and it runs"
     }
 
     # --- 5. a platform to check against -------------------------------------
     if (-not (Test-Listening $endpoint)) {
-        Finish 20 'deferred' "the platform at $($endpoint.Host):$($endpoint.Port) accepts no connection: a health check now would reject a good binary"
+        Finish 20 'deferred' "the platform at $($endpoint.Host):$($endpoint.Port) accepts no connection: a health check now would reject good parts"
     }
-
-    if ($current -eq $want) {
-        Remove-Item -Path $New -Force -ErrorAction SilentlyContinue
-        Step "agent.exe is already desk $DeskVersion but no healthy supervisor runs: starting it"
+    if ($changing.Count -eq 0) {
+        Step "every part is already current but no healthy supervisor runs: starting it"
         $null = Stop-Agent
         Start-Agent
         $why = Test-Health $endpoint
         if ($null -ne $why) {
-            Finish 50 'unhealthy' "agent.exe is already desk $DeskVersion but does not pass the probe: $why"
+            Finish 50 'unhealthy' "the parts are already current but the agent does not pass the probe: $why"
         }
-        Finish 10 'already' "agent.exe is already desk $DeskVersion ($want); it was not running and was started"
+        Remove-Strays
+        Finish 10 'already' "agent.exe is already desk $DeskVersion; it was not running and was started"
     }
     $wasHealthy = Test-RunningNow $endpoint
 
-    # --- 6. stage on C: and verify the copy ---------------------------------
-    if (-not $Source) {
-        Finish 30 'refused' 'no -Source binary given'
+    # --- 6. stage on C: and verify each copy --------------------------------
+    foreach ($p in $changing) {
+        if (-not $p.From) {
+            Finish 30 'refused' "$($p.Name) differs from what the host wants but no source was given; nothing was changed"
+        }
+        Copy-Item -LiteralPath $p.From -Destination "$($p.Path).new" -Force
+        $staged = Get-FileSha "$($p.Path).new"
+        if ($staged -ne $p.Want) {
+            foreach ($q in $changing) { Remove-Item -LiteralPath "$($q.Path).new" -Force -ErrorAction SilentlyContinue }
+            Finish 30 'refused' "the copy of $($p.Name) has sha256 $staged, the host wants $($p.Want); it was removed, the running agent was not touched"
+        }
     }
-    Copy-Item -Path $Source -Destination $New -Force
-    $staged = Get-FileSha $New
-    if ($staged -ne $want) {
-        Remove-Item -Path $New -Force -ErrorAction SilentlyContinue
-        Finish 30 'refused' "the copy of $Source has sha256 $staged, the manifest says $want (desk $DeskVersion); it was removed, the running agent was not touched"
-    }
-    Step "staged desk $DeskVersion ($want) as $New; previous agent sha256 $current, healthy before the swap: $wasHealthy"
+    Step "staged $names (desk $DeskVersion); previous agent sha256 $current, healthy before the swap: $wasHealthy"
 
     # --- 7. stop ------------------------------------------------------------
     $why = Stop-Agent
     if ($null -ne $why) {
+        foreach ($q in $changing) { Remove-Item -LiteralPath "$($q.Path).new" -Force -ErrorAction SilentlyContinue }
         Start-Agent
-        Finish 30 'refused' "$why; the binary was not swapped and the task was started again"
+        Finish 30 'refused' "$why; nothing was swapped and the task was started again"
     }
 
-    # --- 8. swap, keeping one rollback copy ---------------------------------
-    [System.IO.File]::Replace($New, $Exe, $Previous)
-    $swapped = $true
-    Step "swapped: $Exe is desk $DeskVersion, the previous binary is $Previous"
+    # --- 8. swap, keeping one rollback copy per part ------------------------
+    foreach ($p in $changing) {
+        if (Test-Path $p.Path) {
+            [System.IO.File]::Replace("$($p.Path).new", $p.Path, "$($p.Path).previous")
+            $p.Had = $true
+        } else {
+            Move-Item -LiteralPath "$($p.Path).new" -Destination $p.Path
+        }
+        $swapped += $p
+    }
+    Step "swapped: $names; the replaced files are kept as .previous"
 
     # --- 9. start and probe -------------------------------------------------
     Start-Agent
     $why = Test-Health $endpoint
     if ($null -eq $why) {
-        Remove-Item -Path $Rejected -Force -ErrorAction SilentlyContinue
-        Finish 0 'updated' "agent.exe $current -> $want (desk $DeskVersion), healthy; rollback copy $Previous"
+        foreach ($p in $swapped) { Remove-Item -LiteralPath "$($p.Path).rejected" -Force -ErrorAction SilentlyContinue }
+        Remove-Strays
+        Finish 0 'updated' "$names now as wanted: agent.exe $current -> $(Get-FileSha $Exe) (desk $DeskVersion), healthy"
     }
 
     # --- 10. roll back ------------------------------------------------------
-    Step "desk $DeskVersion failed the probe: $why; rolling back"
-    Restore-Agent $Previous "desk $DeskVersion ($want) failed the probe ($why)"
+    Step "the new parts failed the probe: $why; rolling back"
+    Restore-Parts $swapped "desk $DeskVersion ($names) failed the probe ($why)"
 }
 catch {
-    # Anything that threw (a locked file, the Task Scheduler refusing a
-    # start) must not leave the guest without an agent: restore the previous
-    # binary if the swap happened, and start the task in every case.
+    # Anything that threw must not leave the guest without an agent: put the
+    # swapped parts back, and start the task in every case.
     $err = $_.Exception.Message
     Write-Output "step: error: $err"
     try {
-        if ($swapped -and (Test-Path $Previous)) {
+        if ($swapped.Count -gt 0) {
             $null = Stop-Agent
-            [System.IO.File]::Replace($Previous, $Exe, $Rejected)
+            foreach ($p in $swapped) {
+                if ($p.Had) { [System.IO.File]::Replace("$($p.Path).previous", $p.Path, "$($p.Path).rejected") }
+                else { Move-Item -LiteralPath $p.Path -Destination "$($p.Path).rejected" -Force }
+            }
         }
-        Remove-Item -Path $New -Force -ErrorAction SilentlyContinue
+        foreach ($p in $Parts) { Remove-Item -LiteralPath "$($p.Path).new" -Force -ErrorAction SilentlyContinue }
         Start-Agent
     } catch {
         Finish 50 'rollback-failed' "$err; and the recovery failed too: $($_.Exception.Message)"
     }
-    if ($swapped) {
-        Finish 40 'rolled-back' "$err; the previous binary was put back and its task started"
+    if ($swapped.Count -gt 0) {
+        Finish 40 'rolled-back' "$err; the previous parts were put back and the task started"
     }
-    Finish 30 'refused' "$err; agent.exe was not swapped, the task was started"
+    Finish 30 'refused' "$err; nothing was swapped, the task was started"
 }
 finally {
     $mutex.ReleaseMutex()

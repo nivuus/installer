@@ -16,7 +16,7 @@ PROBE = GUEST / "probe"
 
 STAGES = ["00-bootstrap.ps1", "10-nvidia.ps1", "15-virtio.ps1", "20-disk.ps1",
           "25-apollo.ps1", "30-steam.ps1", "31-explorer.ps1", "32-retro.ps1", "33-winget.ps1",
-          "34-gaming-services.ps1", "35-shares.ps1",
+          "34-gaming-services.ps1", "35-shares.ps1", "38-smartmontools.ps1",
           "40-agent.ps1", "45-debloat.ps1", "50-power.ps1",
           "55-updates.ps1", "99-marker.ps1"]
 
@@ -416,7 +416,13 @@ check("target device name info type is 2 (GET_TARGET_NAME)",
 # de production, et c est exactement ce piege en action - son
 # C:\nivuus\state\PROVISION.done porte encore provision_version=B1, du
 # 2026-08-26, alors que le depot etait deja en B3.
-check("provision version is B4", payload.PROVISION_VERSION, "B4")
+# B4 -> B5 on 2026-11-30: stage 38-smartmontools.ps1 joined the sequence.
+check("provision version is B5", payload.PROVISION_VERSION, "B5")
+# Stage 38 must never fail provisioning (the host's timer retries it), and
+# must run the SAME script the host stages for already provisioned guests.
+_smart = (PROVISION / "38-smartmontools.ps1").read_text(encoding="utf-8")
+check("38 runs the shared asset", "provision\\assets\\smartmontools.ps1" in _smart, True)
+check("38 never throws", "throw" in _smart, False)
 check("the standalone SudoVDA stage is gone",
       (PROVISION / "20-sudovda.ps1").exists(), False)
 

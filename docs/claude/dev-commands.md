@@ -9,8 +9,11 @@ make test-portal                        # wizard on :8080, no install
 make test-vm                            # QEMU UEFI boot; portal via Ethernet fallback
                                         # (WiFi AP is not emulable in QEMU)
 
-# install engine, staged — stops before the destructive steps
-sudo python3 installer/install-engine/run.py --stop-after partition
+# install engine dry run — detection + package planning, disk untouched.
+# `plan` is the ONLY non-destructive --stop-after value: every other one runs
+# `partition` first (wipefs + sgdisk --zap-all on config disk.path), so use
+# those only against a loopback image (installer/README.md).
+sudo python3 installer/install-engine/run.py --stop-after plan --config cfg.json
 
 # ── Windows guest (console/guest/, moved out of installer/windows-guest/) ──
 python3 console/guest/build.py    # unattended LTSC ISO
@@ -53,6 +56,8 @@ python3 console/guest/retro_sync.py   # retrogaming (OPTIONAL): replay
 scripts/tests/test_pcie_wifi_link_guard.sh  # 16 assertions on a fake sysfs tree
 scripts/tests/test_hw_blackbox.sh           # 39 assertions on a fake hwmon/PCI/proc tree
 scripts/tests/test_net_rps_ecores.sh        # 20 assertions on a fake hybrid CPU
+scripts/tests/test_ha_cli_token.sh          # 24 assertions: where the HA token may come from, never curl argv
+scripts/tests/test_ha_cli_commands.sh       # 159 cases x2 (jq, no jq) against recorded transcripts
 console/tests/test_vm_wake_gate.py
 console/tests/test_handle_vm_start.sh       # 10 assertions on a fake virsh
 console/tests/test_vm_control.sh            # 12 assertions on fake systemctl and logger

@@ -8,30 +8,19 @@ The guest-side transaction itself is tested in test_update_agent.ps1.
 
 Run: python3 console/tests/test_console_agent_sync.py
 """
-import argparse
 import configparser
 import dataclasses
-import hashlib
 import json
 import os
 import pathlib
 import re
 import sys
-import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-CONSOLE = HERE.parent
-sys.path.insert(0, str(CONSOLE / "guest"))
-sys.path.insert(0, str(CONSOLE))
-
-WORK = pathlib.Path(tempfile.mkdtemp(prefix="agent-sync-"))
-os.environ["NIVUUS_DESK_AGENT_DIR"] = str(WORK / "desk-agent")
-os.environ["NIVUUS_PACKAGES_DIR"] = str(WORK / "packages")
-os.environ["NIVUUS_AGENT_SYNC_STATE"] = str(WORK / "state.json")
-
-import agent_sync  # noqa: E402
-import agent_sync_guest as guest  # noqa: E402
-import desk_agent  # noqa: E402
+sys.path.insert(0, str(HERE))
+from agent_sync_fixture import (  # noqa: E402
+    CONSOLE, OLD, WORK, FakeHost, agent_sync, args, desk_agent,
+    desk_installed, guest, key_of, publish, reset_state, state, view)
 
 failures = []
 
@@ -39,89 +28,6 @@ failures = []
 def check(label, got, want):
     if got != want:
         failures.append(f"{label}: got {got!r}, want {want!r}")
-
-
-def publish(content: bytes, version="1.2.11"):
-    directory = WORK / "desk-agent"
-    directory.mkdir(parents=True, exist_ok=True)
-    (directory / "agent.exe").write_bytes(content)
-    manifest = {"schema": 1, "file": "agent.exe", "size": len(content),
-                "sha256": hashlib.sha256(content).hexdigest(),
-                "desk_version": version}
-    (directory / "agent.manifest.json").write_text(json.dumps(manifest))
-    return manifest["sha256"]
-
-
-def desk_installed():
-    pkg = WORK / "packages" / "desk"
-    pkg.mkdir(parents=True, exist_ok=True)
-    (pkg / "nivuus-package.yaml").write_text("name: desk\n")
-
-
-OLD = hashlib.sha256(b"old agent").hexdigest()
-
-
-class FakeHost:
-    """The three seams, with a log of what touched the guest."""
-
-    def __init__(self, state="running", dom_id="3", view=None, update=(0, "RESULT updated x"),
-                 unreachable=False, update_raises=None):
-        self.state, self.dom_id, self.view = state, dom_id, view
-        self.update, self.unreachable = update, unreachable
-        self.update_raises = update_raises
-        self.calls = []
-
-    def domain_state(self):
-        self.calls.append("domstate")
-        return self.state
-
-    def domain_id(self):
-        return self.dom_id
-
-    def probe_guest(self):
-        self.calls.append("probe")
-        if self.unreachable:
-            raise guest.GuestUnreachable("connection refused")
-        return self.view
-
-    def share_source(self):
-        return WORK / "share"
-
-    def stage(self, published, share, with_binary=True):
-        self.calls.append("stage" if with_binary else "stage-script")
-        return guest.Staged(host_binary=share / "x", guest_script="G:\\s.ps1",
-                            guest_binary="G:\\b.exe")
-
-    def unstage(self, staged):
-        self.calls.append("unstage")
-
-    def run_update(self, staged, published, rollback=False):
-        self.calls.append("rollback" if rollback else "update")
-        if self.update_raises:
-            raise self.update_raises
-        return self.update
-
-
-def view(sha=OLD, running=True, streaming=None, share=True):
-    return guest.GuestView(sha256=sha, running=running, streaming=streaming, share=share)
-
-
-def args(**kw):
-    base = {"dry_run": False, "adopt": False, "retry": False, "reject": False}
-    base.update(kw)
-    return argparse.Namespace(**base)
-
-
-def reset_state(content=None):
-    path = WORK / "state.json"
-    if content is None:
-        path.unlink(missing_ok=True)
-    else:
-        path.write_text(json.dumps(content))
-
-
-def state():
-    return json.loads((WORK / "state.json").read_text())
 
 
 # --- no desk at all: nothing to deliver, the guest is never contacted ----------
@@ -175,8 +81,8 @@ check("dry run: state untouched", (WORK / "state.json").read_bytes(), before)
 host = FakeHost(view=view(sha=OLD), update=(0, "step: x\nRESULT updated ok"))
 check("adopt: exit", agent_sync.sync(args(adopt=True), host), 0)
 check("adopt: staged, run, unstaged", host.calls[-3:], ["stage", "update", "unstage"])
-check("adopt: the new binary is recorded for this boot", state()["guest"],
-      {"sha256": NEW, "domain_id": "3"})
+check("adopt: the new bundle is recorded for this boot", state()["guest"],
+      {"bundle": key_of(NEW), "domain_id": "3"})
 check("adopt: adopted for good", state()["adopted"], True)
 
 # --- confirmed for this boot: the guest is not even probed -----------------------
@@ -229,7 +135,7 @@ host = FakeHost(view=view(sha=OLD))
 agent_sync.sync(args(retry=True), host)
 check("--retry: tried again", "update" in host.calls, True)
 
-reset_state({"adopted": True, "held": {"sha256": NEW, "domain_id": None,
+reset_state({"adopted": True, "held": {"bundle": key_of(NEW), "domain_id": None,
                                         "outcome": "rolled-back", "detail": "x"}})
 NEWER = publish(b"newer agent", "1.2.12")
 host = FakeHost(view=view(sha=OLD))
@@ -287,20 +193,20 @@ check("back to the first one: logged again", len(lines), 3)
 agent_sync.log = saved_log
 
 # --- the operator rejects a delivered binary --------------------------------------------
-reset_state({"adopted": True, "guest": {"sha256": NEWER, "domain_id": "3"}})
+reset_state({"adopted": True, "guest": {"bundle": key_of(NEWER), "domain_id": "3"}})
 host = FakeHost(view=view(sha=NEWER), update=(40, "RESULT rolled-back ok"))
 check("reject: exit", agent_sync.sync(args(reject=True), host), 0)
 check("reject: only the script is staged, then rolled back",
       host.calls[-3:], ["stage-script", "rollback", "unstage"])
-check("reject: held for good", (state()["held"]["sha256"], state()["held"]["domain_id"]),
-      (NEWER, None))
+check("reject: held for good", (state()["held"]["bundle"], state()["held"]["domain_id"]),
+      (key_of(NEWER), None))
 check("reject: the confirmation is forgotten", "guest" in state(), False)
 host = FakeHost(dom_id="12", view=view(sha=OLD))
 agent_sync.sync(args(), host)
 check("reject: the next boot does not push it again", "update" in host.calls, False)
 host = FakeHost(state="shut off")
 check("reject while the guest is off: needs a human", agent_sync.sync(args(reject=True), host), 1)
-check("reject while the guest is off: still held", state()["held"]["sha256"], NEWER)
+check("reject while the guest is off: still held", state()["held"]["bundle"], key_of(NEWER))
 host = FakeHost(view=view(sha=OLD))
 check("reject when the guest runs another binary: exit", agent_sync.sync(args(reject=True), host), 0)
 check("reject when the guest runs another binary: no rollback", "rollback" in host.calls, False)

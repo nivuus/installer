@@ -60,7 +60,9 @@ the live image to disk. Full docs: `installer/README.md`.
   reconnection. Override dir via `NIVUUS_PROGRESS_DIR` (default `/run/nivuus-install`).
 - `installer/install-engine/` — `run.py` orchestrator + `steps/` (partition,
   debootstrap, chroot_base, bootloader, features, validate). `--stop-after STEP`
-  for staged testing. `templates/*.j2` render NM bridges, VLAN, PPPoE, hostapd.
+  for staged testing: **only `plan` is non-destructive** (detection + package
+  planning, disk untouched); every other value runs `partition` first, which
+  wipes `disk.path` — loopback image only. `templates/*.j2` render NM bridges, VLAN, PPPoE, hostapd.
   `chroot_base` also lays the **memory guard on every host, whatever the
   wizard selected**: `earlyoom` in `CORE_PACKAGES` (fails the install loudly)
   + `/etc/default/earlyoom` from `EARLYOOM_ARGS` (`-m 10,5 -s 100,100`, `--avoid`
@@ -80,8 +82,8 @@ the live image to disk. Full docs: `installer/README.md`.
 
 **Build & test:** `cd installer && sudo make build-iso` (needs `live-build`).
 `make test-portal` (portal on :8080), `make test-vm` (QEMU UEFI, portal via
-Ethernet fallback — WiFi AP isn't emulable in QEMU), engine on a loopback image
-via `--stop-after`. The riskiest path (partition/format/mount) is validated; the
+Ethernet fallback — WiFi AP isn't emulable in QEMU), engine dry run with
+`--stop-after plan`, deeper stages on a loopback image via `--stop-after`. The riskiest path (partition/format/mount) is validated; the
 debootstrap path uses standard tooling.
 
 **IMPORTANT**: The project is in development mode - do NOT install packages unless explicitly required.
@@ -130,7 +132,7 @@ The detail below was moved out of this file to keep it small. It is NOT imported
 - [docs/claude/dev-commands.md](docs/claude/dev-commands.md) - read for the full command block: ISO build, staged engine run, Windows guest scripts, `retro_sync.py` refusals, host script tests.
 - [docs/claude/host-shell-gotchas.md](docs/claude/host-shell-gotchas.md) - read before running shell commands on the host (zsh profile hangs, `grep` function, `systemctl` unusable from a Claude session, D-Bus workaround).
 - [docs/claude/bios-settings.md](docs/claude/bios-settings.md) - read before changing a BIOS setting from Linux (`nivuus-bios`: extracting the menu of a BIOS version, checks, limits; `in10` is VDD2).
-- [docs/claude/home-assistant-cli.md](docs/claude/home-assistant-cli.md) - read before changing Home Assistant configuration (`ha` CLI usage; never edit `.storage/`).
+- [docs/claude/home-assistant-cli.md](docs/claude/home-assistant-cli.md) - read before changing Home Assistant configuration (`ha` CLI usage; never edit `.storage/`; `scripts/ha` + `scripts/ha.d/` layout, host deployment under `/usr/local/lib/nivuus-ha/`, characterisation test).
 
 ### Host infrastructure (the reference server)
 
@@ -140,4 +142,5 @@ The detail below was moved out of this file to keep it small. It is NOT imported
 - [docs/claude/host-cloud-gaming-apollo.md](docs/claude/host-cloud-gaming-apollo.md) - read for Apollo/Sunshine + SudoVDA streaming, HDR, Moonlight, and the Dockerised Ollama API.
 - [docs/claude/host-stability-incidents.md](docs/claude/host-stability-incidents.md) - read when the host freezes, halts or swaps (hard-freeze investigation, swap thrashing outage).
 - [docs/claude/host-network-rf-wan.md](docs/claude/host-network-rf-wan.md) - read for RF/2.4 GHz coexistence, VM wake-on-demand, and WAN/PPPoE (Orange) recovery.
+- [docs/claude/wifi-performance.md](docs/claude/wifi-performance.md) - read before trying to make the WiFi faster or changing the WiFi cards/antennas (2026-11-09 baseline, ruled-out causes, `frame_mode=2` tried and reverted, 5 GHz antenna loss, AW7916-AED replacement plan).
 - [docs/claude/host-security-hardening.md](docs/claude/host-security-hardening.md) - read before hardening a systemd unit (SHH limits, options deliberately left out of clamd/hostapd/atop/auditd), touching journal sealing (FSS key handling) or the lynis profile/locale.

@@ -1,0 +1,8 @@
+{
+  "entity_id": "automation.integration_managed",
+  "state": "on",
+  "attributes": {
+    "id": "managed_cfg",
+    "friendly_name": "Integration managed"
+  }
+}

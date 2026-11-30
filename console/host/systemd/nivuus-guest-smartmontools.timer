@@ -1,0 +1,11 @@
+[Unit]
+Description=Bring the Windows guest to the pinned smartmontools, once per pin
+
+[Timer]
+OnBootSec=4min
+# Once the pin is confirmed in the guest, a pass reads one state file and
+# exits without asking libvirt; until then it waits for the guest to run.
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target

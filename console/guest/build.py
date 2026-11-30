@@ -36,6 +36,7 @@ import autounattend  # noqa: E402
 import media  # noqa: E402
 import payload  # noqa: E402
 import unattend_iso  # noqa: E402
+import agent_identity  # noqa: E402
 import desk_agent  # noqa: E402
 from retro import retro_state_path  # noqa: E402
 from guest_secrets import secret_path  # noqa: E402
@@ -200,6 +201,24 @@ def build_agent_psd1(drivers_dir: Path) -> tuple[str, object]:
     return apollo.render_agent(published.sha256, published.desk_version), published
 
 
+def build_agent_identity() -> "agent_identity.AgentIdentity":
+    """agent-env.psd1's content for an agent desk published (see
+    console/agent_identity.py). Not enrolled yet renders the port alone:
+    agent_sync.py delivers the enrolment once desk has it."""
+    try:
+        identity = agent_identity.read_identity()
+    except agent_identity.IdentityError as exc:
+        raise payload.PayloadError(str(exc)) from exc
+    if identity is None:
+        raise payload.PayloadError(
+            f"the desk package published an agent but {agent_identity.env_path()} "
+            "does not exist: the agent would have no platform to reach")
+    if not identity.enrolled:
+        print("  desk agent: desk has not enrolled it yet; the guest gets the "
+              "platform's port now and its enrolment from agent_sync later")
+    return identity
+
+
 def enforce_disk_mode_guard(disk_mode: str, target_disk_verified: bool) -> None:
     """Refuse a rebuild the operator has not explicitly signed off on.
 
@@ -274,6 +293,12 @@ def main(argv=None) -> int:
                       "(--retro/--no-retro given explicitly)")
             agent_psd1, agent = build_agent_psd1(Path(args.drivers_dir))
             (config / "agent.psd1").write_text(agent_psd1)
+            if agent is not None:
+                # Same temporary tree as secrets.psd1, for the same reason:
+                # it carries the enrolment secret into the ISO and nowhere
+                # else on the host.
+                (config / agent_identity.FILE_NAME).write_text(
+                    build_agent_identity().render())
             if agent is None:
                 print("  desk agent: SKIPPED - the desk package is not "
                       f"installed (nothing published under "

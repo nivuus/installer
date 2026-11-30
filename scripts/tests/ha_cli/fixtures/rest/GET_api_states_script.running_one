@@ -1,0 +1,7 @@
+{
+  "entity_id": "script.running_one",
+  "state": "on",
+  "attributes": {
+    "friendly_name": "Running one"
+  }
+}

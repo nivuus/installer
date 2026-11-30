@@ -1,0 +1,17 @@
+{
+  "homeassistant/motion_light.yaml": {
+    "metadata": {
+      "name": "Motion-activated Light",
+      "domain": "automation"
+    }
+  },
+  "community/notify.yaml": {
+    "metadata": {
+      "name": "Notify élégant",
+      "domain": "automation"
+    }
+  },
+  "broken.yaml": {
+    "error": "bad yaml"
+  }
+}

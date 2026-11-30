@@ -13,14 +13,28 @@ HA="$(cd "$(dirname "$0")/.." && pwd)/ha"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-# Stub curl: record the arguments, answer an empty JSON object.
+# Stub curl: record the arguments in $CURL_LOG and, the way the real curl
+# reads them, the content of every header file handed with `-H @file` in
+# $CURL_LOG.headers; answer an empty JSON object.
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/curl" <<'EOF'
 #!/bin/bash
 printf '%s\n' "$@" > "$CURL_LOG"
+: > "$CURL_LOG.headers"
+prev=""
+for a in "$@"; do
+    if [[ "$prev" == "-H" && "$a" == @* ]]; then cat "${a#@}" >> "$CURL_LOG.headers"; fi
+    prev="$a"
+done
 echo '{}'
 EOF
-chmod 755 "$TMP/bin/curl"
+# Stub python3, ws_call's WebSocket client: record that it ran.
+cat > "$TMP/bin/python3" <<'PY'
+#!/bin/bash
+echo "python3 WS_TYPE=$WS_TYPE" > "$CURL_LOG"
+echo null
+PY
+chmod 755 "$TMP/bin/curl" "$TMP/bin/python3"
 
 PASS=0 FAIL=0
 ok()   { PASS=$((PASS+1)); echo "  ok   — $1"; }
@@ -35,12 +49,15 @@ check_absent() {
 # run <home-dir> [VAR=value...] : run `ha config` with a clean environment.
 run() {
     local home="$1"; shift
-    rm -f "$TMP/curl.log"
+    rm -f "$TMP/curl.log" "$TMP/curl.log.headers"
     env -i PATH="$TMP/bin:/usr/bin:/bin" HOME="$home" CURL_LOG="$TMP/curl.log" \
         "$@" bash "$HA" config 2>&1
     echo "exit=$?"
 }
-sent() { cat "$TMP/curl.log" 2>/dev/null || echo "<curl not called>"; }
+# What curl would send: its argv, then the headers it read from files.
+sent() { cat "$TMP/curl.log" "$TMP/curl.log.headers" 2>/dev/null || echo "<curl not called>"; }
+# curl's argv alone: readable by every local user in /proc/<pid>/cmdline.
+argv() { cat "$TMP/curl.log" 2>/dev/null || echo "<curl not called>"; }
 
 echo "--- the script carries no token of its own"
 check_absent "no JWT in the script" "eyJ" "$(cat "$HA")"
@@ -51,6 +68,14 @@ out=$(run "$TMP/empty")
 check "exits 1" "exit=1" "$out"
 check "names the config file" "$TMP/empty/.config/nivuus/ha.conf" "$out"
 check "curl never called" "<curl not called>" "$(sent)"
+
+echo "--- a WebSocket command without a token: refused as well"
+rm -f "$TMP/curl.log"
+out=$(env -i PATH="$TMP/bin:/usr/bin:/bin" HOME="$TMP/empty" CURL_LOG="$TMP/curl.log" \
+    bash "$HA" dashboard list 2>&1; echo "exit=$?")
+check "exits 1" "exit=1" "$out"
+check "says the token is missing" "token not configured" "$out"
+check "neither curl nor python3 called" "<curl not called>" "$(sent)"
 
 echo "--- help needs no token"
 rm -f "$TMP/curl.log"
@@ -64,6 +89,7 @@ echo "--- token from the environment"
 out=$(run "$TMP/empty" HA_TOKEN=token-from-env)
 check "exits 0" "exit=0" "$out"
 check "sends the env token" "Authorization: Bearer token-from-env" "$(sent)"
+check_absent "keeps the token off curl's command line" "token-from-env" "$(argv)"
 
 echo "--- token from a mode 600 config file"
 mkdir -p "$TMP/conf/.config/nivuus"
@@ -74,6 +100,7 @@ out=$(run "$TMP/conf")
 check "exits 0" "exit=0" "$out"
 check "sends the config token" "Authorization: Bearer token-from-conf" "$(sent)"
 check "uses the config URL" "http://ha.test:8123/api/config" "$(sent)"
+check_absent "keeps the config token off curl's command line" "token-from-conf" "$(argv)"
 
 echo "--- config reached through a symlink: the target's mode decides"
 mkdir -p "$TMP/link/.config/nivuus"

@@ -4,7 +4,9 @@
 # written reason: it is a named, dated exception, not the control being
 # lowered. The real split is tracked in docs/console-dettes.md under
 # CI-1.
-# 538 lines, barely over the threshold. The four-way readiness
+# 538 lines when ruled; 776 on 2026-11-30, after the guest-state parsing
+# moved OUT to console/guest/provision_state.py and the OUTDATED state came
+# in - the exception has grown, which is what CI-1 records. The readiness
 # classification and the steady-state redefinition, which must be read
 # together: the timer only stops once that redefinition has ACTUALLY
 # succeeded.
@@ -51,6 +53,14 @@ just wait) and nothing distinguished them before this script existed:
                 past INSTALL_TIMEOUT_S. Logged once; the watch then keeps
                 looking every FAILED_RECHECK_S, so a late PROVISION.done
                 still leads to READY and the redefinition below.
+  OUTDATED    - the guest finished provisioning, but with an OLDER payload
+                (its marker carries another provision_version), and the
+                domain carries no install media: no installation is in
+                progress, so none can ever end. Waiting would only turn it
+                into a FAILED two hours later - which is what the production
+                console showed on 2026-11-30, marker B1 against B4, its
+                timer re-armed by every `nivuus update console`. Said once,
+                the timer stops, nothing is redefined (debt C7).
   READY       - the marker carries the CURRENT provision_version. This
                 overrides everything else: a guest that has finished
                 provisioning IS ready, even if it took longer than
@@ -114,7 +124,6 @@ READY only once the media-less redefinition has succeeded - see main().
 """
 from __future__ import annotations
 
-import datetime
 import json
 import os
 import re
@@ -134,12 +143,10 @@ PORT_PROBE_TIMEOUT_S = 3
 # docstring.
 MARKER_PATH = r"C:\nivuus\state\PROVISION.done"
 
-# What run-all.ps1 leaves next to it: provision.started, rewritten at every
-# launch of the sequence (first logon, then after each reboot), and
-# PROVISION.failed ("stage=", "failed=", "error=" lines), written when a stage
-# throws and never removed. See provisioning_failure().
+# What run-all.ps1 leaves next to it (provision.started, PROVISION.failed,
+# the per-stage *.done stamps) is read and parsed by
+# console/guest/provision_state.py. See provisioning_failure().
 STATE_DIR_GUEST = r"C:\nivuus\state"
-STARTED_NAME = "provision.started"
 FAILURE_NAME = "PROVISION.failed"
 WINRM_EXEC = "/opt/nivuus-packages/console/guest/winrm_exec.py"
 
@@ -209,7 +216,8 @@ NOT_STARTED = "not_started"
 INSTALLING = "installing"
 FAILED = "failed"
 READY = "ready"
-TERMINAL_STATES = frozenset({FAILED, READY})
+OUTDATED = "outdated"
+TERMINAL_STATES = frozenset({FAILED, READY, OUTDATED})
 
 _IPV4_RE = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
 # Both single and double quotes are tolerated even though every real sample
@@ -396,16 +404,11 @@ def read_marker(ip: str, run=subprocess.run) -> str | WinrmClientFailure | None:
 
 def read_provisioning_state(ip: str, run=subprocess.run
                             ) -> str | WinrmClientFailure | None:
-    """provision.started and PROVISION.failed, as one "==name==" section
-    each (a file that does not exist prints nothing); same None /
-    WinrmClientFailure contract as read_marker(). Parsed by
-    provisioning_failure()."""
-    names = ",".join(f"'{name}'" for name in (STARTED_NAME, FAILURE_NAME))
-    script = (f"foreach ($n in {names}) {{ "
-              f"$p = Join-Path '{STATE_DIR_GUEST}' $n; "
-              "if (Test-Path -LiteralPath $p) { \"==$n==\"; "
-              "Get-Content -LiteralPath $p } }")
-    return _winrm_read(ip, "ps", script, run)
+    """provision.started, PROVISION.failed and every *.done stamp in the
+    guest's state directory, as one "==name==" section each; same None /
+    WinrmClientFailure contract as read_marker(). The script and its
+    parser live in console/guest/provision_state.py."""
+    return _winrm_read(ip, "ps", _guest_module("provision_state").STATE_SCRIPT, run)
 
 
 def _winrm_read(ip: str, kind: str, command: str, run
@@ -422,50 +425,21 @@ def _winrm_read(ip: str, kind: str, command: str, run
     return getattr(proc, "stdout", "") or ""
 
 
-def _parse_guest_time(value: str | None) -> datetime.datetime | None:
-    # PowerShell's "o" format carries 7 fractional digits; fromisoformat
-    # (Python 3.11+) accepts them.
-    try:
-        return datetime.datetime.fromisoformat((value or "").strip())
-    except ValueError:
-        return None
-
-
 def provisioning_failure(state_text: str | None) -> dict | None:
     """{"stage", "error", "failed"} from a CURRENT PROVISION.failed in
-    read_provisioning_state()'s output, or None.
+    read_provisioning_state()'s output, or None - see
+    provision_state.current_failure() for what makes one stale."""
+    return _guest_module("provision_state").current_failure(state_text)
 
-    A failure dated before the latest provision.started belongs to an
-    earlier launch of the sequence that has since been resumed (run-all.ps1
-    never removes the file), so it is not the current state. A timestamp
-    that cannot be read is not evidence of staleness: the failure counts.
-    """
-    if not isinstance(state_text, str):
-        return None
-    sections: dict[str, list[str]] = {}
-    current = None
-    for line in state_text.splitlines():
-        line = line.strip()
-        if line.startswith("==") and line.endswith("==") and len(line) > 4:
-            current = line[2:-2]
-            sections[current] = []
-        elif current is not None and line:
-            sections[current].append(line)
-    if FAILURE_NAME not in sections:
-        return None
-    fields = dict(item.split("=", 1) for item in sections[FAILURE_NAME]
-                  if "=" in item)
-    started = _parse_guest_time(next(iter(sections.get(STARTED_NAME, [])), None))
-    failed_at = _parse_guest_time(fields.get("failed"))
-    if started is not None and failed_at is not None:
-        try:
-            if failed_at < started:
-                return None
-        except TypeError:
-            pass  # one is offset-aware, the other not: cannot compare
 
-    return {"stage": fields.get("stage", "?"), "error": fields.get("error", "?"),
-            "failed": fields.get("failed", "?")}
+def _guest_module(name: str):
+    """A module of console/guest/, imported at call time from the package
+    tree DOMAIN_PY names (this script is deployed standalone under
+    /usr/local/sbin, see expected_provision_version())."""
+    guest_dir = os.path.dirname(DOMAIN_PY)
+    if guest_dir not in sys.path:
+        sys.path.insert(0, guest_dir)
+    return __import__(name)
 
 
 def expected_provision_version() -> str:
@@ -483,11 +457,7 @@ def expected_provision_version() -> str:
     names where apply_packages() puts the whole package tree - payload.py
     sits right next to domain.py in that same directory.
     """
-    guest_dir = os.path.dirname(DOMAIN_PY)
-    if guest_dir not in sys.path:
-        sys.path.insert(0, guest_dir)
-    import payload  # local import by design - see the docstring above
-    return payload.PROVISION_VERSION
+    return _guest_module("payload").PROVISION_VERSION
 
 
 def load_state(path: str = STATE_PATH) -> dict:
@@ -595,6 +565,36 @@ def remove_answer_iso(paths: list[str], unlink=os.unlink) -> list[str]:
     return remaining
 
 
+def carries_no_install_media(domain_xml: str) -> bool:
+    """True only for a definition that parses AND names no answer ISO.
+
+    "" is what query_dumpxml() returns when libvirt cannot answer, and an
+    unparseable definition proves nothing either: both read False, so a
+    doubt never lets a guest be declared outdated. The answer ISO is the
+    install shape's own mark: guest_steps' `define` attaches it with the
+    Windows medium, and redefine_steady_state() removes both."""
+    if not domain_xml.strip():
+        return False
+    try:
+        ElementTree.fromstring(domain_xml)
+    except ElementTree.ParseError:
+        return False
+    return not answer_iso_paths(domain_xml)
+
+
+def outdated_version(marker_text, expected: str, dumpxml_fn) -> str | None:
+    """The OLDER provision_version a finished guest carries, when no
+    installation can be in progress (see OUTDATED); else None.
+
+    A marker of another version on a domain that still carries its install
+    media is the normal state of a rebuild (the previous run's marker is
+    still on the disk until Setup wipes it), never an outdated guest."""
+    version = _guest_module("provision_state").marker_version(marker_text)
+    if version is None or version == expected:
+        return None
+    return version if carries_no_install_media(dumpxml_fn()) else None
+
+
 def stop_self(run=subprocess.run) -> None:
     """Stop the timer that re-triggers this script - there is nothing left
     to learn once a terminal state is reached. Best-effort: if systemctl
@@ -696,11 +696,16 @@ def main(*, domstate_fn=None, ip_fn=None, probe_fn=None, marker_fn=None,
                if isinstance(marker_text, str) and not ready else None)
     result = classify(domstate=domstate, ready=ready, elapsed_s=elapsed,
                       failed=failure is not None)
+    pending = state.get("answer_iso_pending")
+    outdated_from = (outdated_version(marker_text, expected, dumpxml_fn)
+                     if result != READY and failure is None and not pending
+                     else None)
+    if outdated_from is not None:
+        result = OUTDATED
     # Read BEFORE the redefinition, which removes the ISO from the domain:
     # the definition is the only place its path is written. Paths a previous
     # pass could not delete are carried in the state, since by then the
     # domain may no longer name them.
-    pending = state.get("answer_iso_pending")
     iso_paths = [p for p in pending if isinstance(p, str)] if isinstance(
         pending, list) else []
     if result == READY:
@@ -739,6 +744,14 @@ def main(*, domstate_fn=None, ip_fn=None, probe_fn=None, marker_fn=None,
                  "le domaine garde les medias d installation ; nouvelle "
                  "tentative au prochain passage de ce minuteur",
                  file=sys.stderr)
+    elif result == OUTDATED:
+        print(f"guest-ready: the guest finished provisioning with payload "
+              f"version {outdated_from}, this package ships {expected}, and the "
+              f"domain carries no install media: no installation is in "
+              f"progress, so there is nothing to wait for. The guest lags "
+              f"behind its package until it is rebuilt "
+              f"(docs/console-dettes.md, C7). Timer stopped.", file=sys.stderr)
+        stop_fn()
     elif result == FAILED:
         # Reported once, on the transition; the watch then goes on at the
         # FAILED_RECHECK_S pace so a late PROVISION.done is still followed

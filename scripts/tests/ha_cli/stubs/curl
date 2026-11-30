@@ -1,0 +1,44 @@
+#!/bin/bash
+# Stub curl for the ha CLI characterisation test. Logs its full argv, then
+# answers from fixtures/rest/ the way api_call expects: the body, then the
+# status code on its own last line (api_call passes -w '\n%{http_code}').
+#   fixtures/rest/<METHOD>_<path with / as _>         body (query string ignored)
+#   fixtures/rest/<same name>.status                  status code, default 200
+# A missing GET fixture answers 404; a missing write answers {"result":"ok"}.
+# STUB_HTTP_STATUS="<METHOD> <path>=<code>;..." overrides a status per case;
+# code 000 means "could not connect": no output at all, exit 7.
+# A header handed as a file (-H @file) is logged as @<header-file> in the
+# argv line and by its content on the next line: the descriptor number of a
+# process substitution is not part of the behaviour, what it carries is.
+headers="" prev=""
+printf 'curl' >> "$STUB_LOG"
+for a in "$@"; do
+    if [[ $prev == -H && $a == @* ]]; then
+        headers+="  header-file: $(cat "${a#@}")"$'\n'
+        a='@<header-file>'
+    fi
+    printf ' %q' "$a" >> "$STUB_LOG"
+    prev=$a
+done
+printf '\n%s' "$headers" >> "$STUB_LOG"
+method=GET url="${*: -1}"
+while (($# > 1)); do
+    [[ $1 == -X ]] && { method=$2; shift; }
+    shift
+done
+path="/${url#*://*/}"; path="${path%%\?*}"
+[[ $path == /api/history/period/* ]] && path=/api/history/period
+fixture="$STUB_FIXTURES/rest/${method}${path//\//_}"
+status=200 body='{"result": "ok"}'
+if [[ -f $fixture ]]; then
+    body=$(cat "$fixture")
+    [[ -f $fixture.status ]] && status=$(cat "$fixture.status")
+elif [[ $method == GET ]]; then
+    status=404 body='{"message": "Entity not found."}'
+fi
+IFS=';' read -ra overrides <<< "${STUB_HTTP_STATUS:-}"
+for o in "${overrides[@]}"; do
+    [[ ${o%=*} == "$method $path" ]] && status=${o##*=}
+done
+if [[ $status == 000 ]]; then exit 7; fi
+printf '%s\n%s' "$body" "$status"

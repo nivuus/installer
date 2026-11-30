@@ -1,0 +1,65 @@
+[
+  {
+    "entity_id": "automation.kitchen_lights",
+    "state": "on",
+    "attributes": {
+      "id": "1700000000001",
+      "friendly_name": "Kitchen lights",
+      "last_triggered": "2023-11-14T21:00:05.123456+00:00"
+    }
+  },
+  {
+    "entity_id": "automation.yaml_only",
+    "state": "off",
+    "attributes": {
+      "friendly_name": "YAML only",
+      "last_triggered": null
+    }
+  },
+  {
+    "entity_id": "automation.integration_managed",
+    "state": "on",
+    "attributes": {
+      "id": "managed_cfg",
+      "friendly_name": "Integration managed"
+    }
+  },
+  {
+    "entity_id": "script.movie_time",
+    "state": "off",
+    "attributes": {
+      "friendly_name": "Movie time",
+      "last_triggered": "2023-11-13T19:30:00+00:00"
+    }
+  },
+  {
+    "entity_id": "script.running_one",
+    "state": "on",
+    "attributes": {
+      "friendly_name": "Running one"
+    }
+  },
+  {
+    "entity_id": "scene.evening",
+    "state": "scening",
+    "attributes": {
+      "id": "1600000000002",
+      "friendly_name": "Évening — 夜"
+    }
+  },
+  {
+    "entity_id": "scene.yaml_scene",
+    "state": "scening",
+    "attributes": {
+      "friendly_name": "YAML scene"
+    }
+  },
+  {
+    "entity_id": "light.living_room",
+    "state": "on",
+    "attributes": {
+      "brightness": 200,
+      "friendly_name": "Living room"
+    }
+  }
+]

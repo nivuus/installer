@@ -1,0 +1,7 @@
+{
+  "location_name": "Test home",
+  "version": "2026.11.0",
+  "unit_system": {
+    "temperature": "°C"
+  }
+}
