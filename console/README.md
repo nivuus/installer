@@ -325,6 +325,9 @@ Tests:
 
 - `tests/test_console_agent_sync.py` covers the host side, and
   `tests/test_console_agent_sync_lock.py` two passes that overlap.
+- `tests/test_console_smartmontools_sync_lock.py` does the same for
+  `guest/smartmontools_sync.py`, whose own lock is
+  `/run/nivuus/smartmontools-sync.lock` (`guest/host_lock.py`).
 - `make -C console test-guest-ps` runs the real script under pwsh against
   `tests/fake_guest_agent.ps1`.
 

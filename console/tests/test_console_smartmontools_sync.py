@@ -24,6 +24,8 @@ sys.path.insert(0, str(CONSOLE / "hooks"))
 
 WORK = pathlib.Path(tempfile.mkdtemp(prefix="smartmontools-sync-"))
 os.environ["NIVUUS_SMARTMONTOOLS_STATE"] = str(WORK / "state.json")
+# Never the host's /run/nivuus (see test_console_smartmontools_sync_lock.py).
+os.environ["NIVUUS_SMARTMONTOOLS_SYNC_LOCK"] = str(WORK / "run" / "smartmontools-sync.lock")
 
 import agent_sync_guest  # noqa: E402
 import guest_steps  # noqa: E402
