@@ -7,7 +7,6 @@ codes, same "unreachable" contract.
 """
 from __future__ import annotations
 
-import base64
 import json
 import re
 import sys
@@ -30,14 +29,9 @@ PROBE_TIMEOUT_S = 120
 RESTART_WAIT_S = 30
 REPAIR_TIMEOUT_S = 300
 
-# The script travels inside ONE command line: pywinrm's run_ps sends
-# `powershell -encodedcommand <base64 of UTF-16LE>` through cmd.exe, whose
-# line is capped at 8191 characters (Microsoft, "Command prompt (Cmd.exe)
-# command-line string limitation"). It cannot be staged on a share instead:
-# the share is what may be dead.
-CMD_LINE_MAX = 8191
-# winrm_exec.py's own preamble, prepended before encoding.
-_PREAMBLE = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
+# The script travels inline, never staged on a share: the share is what may
+# be dead. winrm_exec.py feeds it on the guest command's stdin, so its size
+# is not bounded by cmd.exe's 8191-character line.
 
 _TAG_RE = re.compile(r"[A-Za-z0-9]{1,32}")
 _LETTER_RE = re.compile(r"[D-Z]")
@@ -83,13 +77,7 @@ def command(shares, restart=(), wait_s: int = RESTART_WAIT_S) -> str:
     spec = ";".join(f"{s.tag}={s.letter}:\\" for s in shares)
     names = ",".join(f"'{t}'" for t in restart)
     body = SCRIPT.read_text(encoding="ascii")
-    cmd = f"& {{\n{body}\n}} -Spec '{spec}' -Restart @({names}) -WaitS {int(wait_s)}"
-    encoded = base64.b64encode((_PREAMBLE + cmd).encode("utf-16-le")).decode("ascii")
-    line = f"powershell -encodedcommand {encoded}"
-    if len(line) > CMD_LINE_MAX:
-        raise SyncError(f"{SCRIPT.name} no longer fits one guest command line "
-                        f"({len(line)} > {CMD_LINE_MAX} characters): shorten it")
-    return cmd
+    return f"& {{\n{body}\n}} -Spec '{spec}' -Restart @({names}) -WaitS {int(wait_s)}"
 
 
 def parse_views(stdout: str) -> list[ShareView]:

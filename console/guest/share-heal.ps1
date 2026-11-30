@@ -1,8 +1,7 @@
 # Read the virtio-fs shares, and restart the services of those named in
 # -Restart. Sent INLINE over WinRM by share_heal_guest.py, never staged on a
-# share (the share is what may be dead). The whole command must stay under
-# cmd.exe's 8191-character line once UTF-16 and base64 encoded, so the why
-# lives in share_heal.py, not here. Windows PowerShell 5.1, ASCII only.
+# share (the share is what may be dead); winrm_exec.py feeds it on stdin, so
+# no command-line length bounds it. Windows PowerShell 5.1, ASCII only.
 param([string]$Spec, [string[]]$Restart = @(), [int]$WaitS = 30, [int]$PollMs = 1000)
 $ErrorActionPreference = 'Stop'
 

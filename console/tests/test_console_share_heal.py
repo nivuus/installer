@@ -8,7 +8,6 @@ share-heal.ps1 itself is tested under pwsh in test_share_heal.ps1.
 Run: python3 console/tests/test_console_share_heal.py
 """
 import argparse
-import base64
 import configparser
 import json
 import os
@@ -209,13 +208,9 @@ for s in domain.SHARES:
 check("service name is the one 35-shares.ps1 creates",
       '$name = "NivuusShare_$($s.Tag)"' in shares_ps1 and guest.SERVICE_PREFIX == "NivuusShare_", True)
 
-# --- the command fits one cmd.exe line, and says what it restarts --------------------------
+# --- the command says what it restarts (its size is winrm_exec.py's concern) ---------------
 all_shares = [guest.Share(s["tag"], s["letter"]) for s in domain.SHARES]
 cmd = guest.command(all_shares, [s.tag for s in all_shares])
-line = "powershell -encodedcommand " + base64.b64encode(
-    (guest._PREAMBLE + cmd).encode("utf-16-le")).decode()
-check("command: fits cmd.exe's 8191 characters with every share restarted",
-      len(line) <= guest.CMD_LINE_MAX, True)
 check("command: the spec", "-Spec 'Downloads=E:\\;Games=F:\\;Console=G:\\;ConsoleSave=H:\\'" in cmd, True)
 check("command: the restart list", "-Restart @('Downloads','Games','Console','ConsoleSave')" in cmd, True)
 check("command: a probe restarts nothing", "-Restart @()" in guest.command(all_shares), True)
