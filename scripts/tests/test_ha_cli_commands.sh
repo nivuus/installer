@@ -6,7 +6,10 @@
 # CLI deployed on the host before it was split into scripts/ha + scripts/ha.d/,
 # so a refactor that changes behaviour shows up here as a diff. One intended
 # change has been recorded since: the token reaches curl as a header file
-# (`-H @<header-file>` plus its content), no longer on curl's argv.
+# (`-H @<header-file>` plus its content), no longer on curl's argv. And one
+# fix: the commands that must read a value with jq (config ID lookups,
+# automation category/icon/rename) refuse to run without it, by name, instead
+# of piping into a missing jq.
 #
 # Also checks that the case table covers every dispatcher arm, and that the
 # entry point finds its modules through a symlink and from any directory.
@@ -40,6 +43,18 @@ for mode in jq nojq; do
     fi
 done
 
+echo "--- no command reaches for a missing jq"
+# A call to jq that skips the `command -v jq` / require_jq guard prints
+# "jq: command not found" on every run, and the `echo ... | jq` that feeds it
+# may also print "echo: write error: Broken pipe" depending on whether the
+# shell had already given up on jq: a transcript that differs one run in a few.
+# Refuse the first message, which is deterministic, rather than wait for the second.
+if d=$(command grep -n -e 'jq: command not found' -e 'Broken pipe' "$TMP/nojq.txt"); then
+    bad "nojq: an unguarded jq call" "$d"
+else
+    ok "nojq: every jq call is guarded"
+fi
+
 echo "--- the case table covers every command and subcommand"
 # shellcheck disable=SC2329  # called by the sourced case table
 t() { echo "${4:-} ${5:-}"; }
@@ -50,10 +65,10 @@ load_cases() { source "$DIR/cases.sh"; }
 covered=$(load_cases)
 arms=$(sed -n 's/^    \([a-z][a-z|-]*\))$/\1/p' "$HA" | tr '|' '\n' | sort -u)
 for cmd in $arms; do
-    printf '%s\n' "$covered" | command grep -q -e "^$cmd " \
+    command grep -q -e "^$cmd " <<< "$covered" \
         && ok "command $cmd" || bad "command $cmd has no case"
     for sub in $(sed -n "s/^        \([a-z]*\))[[:space:]]*cmd_${cmd}_.*/\1/p" "$SCRIPTS"/ha.d/*.sh); do
-        printf '%s\n' "$covered" | command grep -qx -e "$cmd $sub" \
+        command grep -qx -e "$cmd $sub" <<< "$covered" \
             && ok "  $cmd $sub" || bad "  $cmd $sub has no case"
     done
 done

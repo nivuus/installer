@@ -33,6 +33,11 @@ Historique des versions et modifications de Nivuus.
   pré-requis manquant est refusé au wizard plutôt qu'en cours d'installation.
 
 ### Corrigé
+- `ha` (CLI Home Assistant) sans `jq` : `automation get/edit/rename/delete/trace`,
+  `scene get/edit/delete`, `automation category` et `automation icon` s'arrêtent
+  en disant que `jq` est requis, avant toute requête, au lieu de répondre à tort
+  « may be YAML-based » ou « no category set ». Le test de caractérisation ne
+  dépend plus de l'ordre dans lequel le shell abandonne un tube.
 - Console : l'installation de Windows démarre sans aucune touche. Le support
   d'installation est servi au premier démarrage seulement, sans l'invite
   « Press any key to boot from CD or DVD », puis la machine démarre sur son

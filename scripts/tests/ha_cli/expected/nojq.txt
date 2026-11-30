@@ -1341,50 +1341,41 @@ Examples:
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.kitchen_lights'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.kitchen_lights', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-  header-file: Authorization: Bearer test-token
 
 === automation-get-full: automation get automation.kitchen_lights
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.kitchen_lights'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.kitchen_lights', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-  header-file: Authorization: Bearer test-token
 
 === automation-get-fallback: automation get integration_managed
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.integration_managed'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.integration_managed', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.integration_managed
-  header-file: Authorization: Bearer test-token
 
 === automation-get-yaml: automation get yaml_only
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.yaml_only'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.yaml_only', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.yaml_only
-  header-file: Authorization: Bearer test-token
 
 === automation-get-missing: automation get nowhere
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Automation 'automation.nowhere' not found^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.nowhere', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.nowhere
-  header-file: Authorization: Bearer test-token
 
 === automation-enable: automation enable kitchen_lights
 --- exit 0
@@ -1452,42 +1443,34 @@ Tip: Use 'ha automation get <entity_id>' to see current config
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.kitchen_lights'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.kitchen_lights', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-  header-file: Authorization: Bearer test-token
 
 === automation-edit-file: automation edit kitchen_lights config.json
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.kitchen_lights'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.kitchen_lights', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-  header-file: Authorization: Bearer test-token
 
 === automation-edit-nofile: automation edit kitchen_lights nowhere.json
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.kitchen_lights'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.kitchen_lights', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-  header-file: Authorization: Bearer test-token
 
 === automation-edit-bad: automation edit kitchen_lights -
 --- stdin not json
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.kitchen_lights'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.kitchen_lights', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-  header-file: Authorization: Bearer test-token
 
 === automation-edit-500: automation edit kitchen_lights -
 --- env STUB_HTTP_STATUS=POST /api/config/automation/config/1700000000001=500
@@ -1495,11 +1478,9 @@ curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.kitchen_lights'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.kitchen_lights', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-  header-file: Authorization: Bearer test-token
 
 === automation-rename-usage: automation rename kitchen_lights
 --- exit 1
@@ -1516,21 +1497,17 @@ Examples:
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.kitchen_lights'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.kitchen_lights', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-  header-file: Authorization: Bearer test-token
 
 === automation-rename-nocfg: automation rename integration_managed New
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.integration_managed'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.integration_managed', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.integration_managed
-  header-file: Authorization: Bearer test-token
 
 === automation-category-usage: automation category
 --- exit 1
@@ -1545,64 +1522,71 @@ Examples:
 --- requests
 
 === automation-category-get: automation category kitchen_lights
---- exit 127
+--- exit 1
 --- stdout
 --- stderr
+^[[0;31mError: jq is required to read and write the entity and category registries, and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
 
 === automation-category-get-none: automation category yaml_only
---- exit 127
+--- exit 1
 --- stdout
 --- stderr
+^[[0;31mError: jq is required to read and write the entity and category registries, and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
 
 === automation-category-get-unknown-id: automation category integration_managed
---- exit 127
+--- exit 1
 --- stdout
 --- stderr
+^[[0;31mError: jq is required to read and write the entity and category registries, and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
 
 === automation-category-get-fail: automation category kitchen_lights
 --- env STUB_WS_FAIL=config/entity_registry/list
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Failed to fetch entity registry^[[0m
+^[[0;31mError: jq is required to read and write the entity and category registries, and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
 
 === automation-category-set: automation category kitchen_lights lighting
---- exit 127
+--- exit 1
 --- stdout
 --- stderr
+^[[0;31mError: jq is required to read and write the entity and category registries, and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-ws url=ws://ha.test:8123/api/websocket token=test-token type=config/category_registry/list data={"scope": "automation"} program=32506bb98964eb4e
 
 === automation-category-create: automation category kitchen_lights Climate
---- exit 127
+--- exit 1
 --- stdout
 --- stderr
+^[[0;31mError: jq is required to read and write the entity and category registries, and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-ws url=ws://ha.test:8123/api/websocket token=test-token type=config/category_registry/list data={"scope": "automation"} program=32506bb98964eb4e
 
 === automation-category-create-fail: automation category kitchen_lights Climate
 --- env STUB_WS_FAIL=config/category_registry/create
---- exit 127
+--- exit 1
 --- stdout
 --- stderr
+^[[0;31mError: jq is required to read and write the entity and category registries, and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-ws url=ws://ha.test:8123/api/websocket token=test-token type=config/category_registry/list data={"scope": "automation"} program=32506bb98964eb4e
 
 === automation-category-set-fail: automation category kitchen_lights Security
 --- env STUB_WS_FAIL=config/entity_registry/update
---- exit 127
+--- exit 1
 --- stdout
 --- stderr
+^[[0;31mError: jq is required to read and write the entity and category registries, and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-ws url=ws://ha.test:8123/api/websocket token=test-token type=config/category_registry/list data={"scope": "automation"} program=32506bb98964eb4e
 
 === automation-icon-usage: automation icon
 --- exit 1
@@ -1618,41 +1602,44 @@ Examples:
 --- requests
 
 === automation-icon-get: automation icon kitchen_lights
---- exit 127
+--- exit 1
 --- stdout
 --- stderr
+^[[0;31mError: jq is required to read and write the entity registry, and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
 
 === automation-icon-get-none: automation icon yaml_only
---- exit 127
+--- exit 1
 --- stdout
 --- stderr
+^[[0;31mError: jq is required to read and write the entity registry, and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
 
 === automation-icon-set: automation icon kitchen_lights mdi:weather-sunny
---- exit 127
+--- exit 1
 --- stdout
 --- stderr
-<script>: line <n>: jq: command not found
+^[[0;31mError: jq is required to read and write the entity registry, and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
 
 === automation-icon-remove: automation icon kitchen_lights ''
---- exit 0
+--- exit 1
 --- stdout
-^[[0;32mCustom icon removed for 'automation.kitchen_lights'^[[0m
 --- stderr
-<script>: line <n>: jq: command not found
+^[[0;31mError: jq is required to read and write the entity registry, and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/update data= program=32506bb98964eb4e
 
 === automation-icon-set-fail: automation icon kitchen_lights mdi:x
 --- env STUB_WS_FAIL=config/entity_registry/update
---- exit 127
+--- exit 1
 --- stdout
 --- stderr
-<script>: line <n>: jq: command not found
+^[[0;31mError: jq is required to read and write the entity registry, and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
 
 === automation-create-usage: automation create
@@ -1714,32 +1701,26 @@ Usage: ha automation delete <entity_id> [-y]
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.kitchen_lights'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.kitchen_lights', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-  header-file: Authorization: Bearer test-token
 
 === automation-delete-yes: automation delete kitchen_lights
 --- stdin yes
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.kitchen_lights'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.kitchen_lights', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-  header-file: Authorization: Bearer test-token
 
 === automation-delete-y: automation delete kitchen_lights -y
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.kitchen_lights'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.kitchen_lights', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-  header-file: Authorization: Bearer test-token
 
 === automation-trace-usage: automation trace
 --- exit 1
@@ -1753,32 +1734,26 @@ Usage: ha automation trace <entity_id>
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.kitchen_lights'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.kitchen_lights', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-  header-file: Authorization: Bearer test-token
 
 === automation-trace-none: automation trace integration_managed
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.integration_managed'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.integration_managed', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.integration_managed
-  header-file: Authorization: Bearer test-token
 
 === automation-trace-fail: automation trace kitchen_lights
 --- env STUB_WS_FAIL=trace/list
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'automation.kitchen_lights'^[[0m
-^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'automation.kitchen_lights', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
-  header-file: Authorization: Bearer test-token
 
 === automation-reload: automation reload
 --- exit 0
@@ -2271,21 +2246,17 @@ Examples:
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'scene.evening'^[[0m
-^[[1;33mThis scene may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'scene.evening', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
-  header-file: Authorization: Bearer test-token
 
 === scene-get-yaml: scene get yaml_scene
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'scene.yaml_scene'^[[0m
-^[[1;33mThis scene may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'scene.yaml_scene', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.yaml_scene
-  header-file: Authorization: Bearer test-token
 
 === scene-activate-usage: scene activate
 --- exit 1
@@ -2346,11 +2317,9 @@ Tip: Use 'ha scene get <entity_id>' to see current config
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'scene.evening'^[[0m
-^[[1;33mThis scene may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'scene.evening', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
-  header-file: Authorization: Bearer test-token
 
 === scene-create-usage: scene create
 --- exit 1
@@ -2401,22 +2370,18 @@ Usage: ha scene delete <entity_id> [-y]
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'scene.evening'^[[0m
-^[[1;33mThis scene may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'scene.evening', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
-  header-file: Authorization: Bearer test-token
 
 === scene-delete-yes: scene delete evening
 --- stdin yes
 --- exit 1
 --- stdout
 --- stderr
-^[[0;31mError: Could not get config ID for 'scene.evening'^[[0m
-^[[1;33mThis scene may be YAML-based (not editable via API)^[[0m
+^[[0;31mError: jq is required to read the config ID of 'scene.evening', and it is not installed^[[0m
+Install it with: apt install jq
 --- requests
-curl -H @\<header-file\> -s --connect-timeout 5 --max-time 30 -X GET -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
-  header-file: Authorization: Bearer test-token
 
 === scene-reload: scene reload
 --- exit 0

@@ -227,6 +227,7 @@ cmd_automation_rename() {
         return 1
     fi
 
+    # get_automation_id refuses to run without jq, which the alias edit below needs too.
     local auto_id
     auto_id=$(get_automation_id "$1") || return 1
 
