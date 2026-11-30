@@ -20,6 +20,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
+import agent_bundle  # noqa: E402
 import desk_agent  # noqa: E402
 from guest_secrets import ADMIN_PASSWORD_FILE  # noqa: E402
 from retro_sync import SESSION_SCRIPT  # noqa: E402
@@ -40,7 +41,8 @@ STAGING_DIR = ".nivuus-agent"
 STAGING_MODE = 0o750
 
 # The agent as provision/40-agent.ps1 lays it down.
-GUEST_AGENT_EXE = r"C:\nivuus\agent\agent.exe"
+GUEST_AGENT_DIR = r"C:\nivuus\agent"
+GUEST_AGENT_EXE = GUEST_AGENT_DIR + r"\agent.exe"
 
 # winrm_exec.py's own exit codes for a failure of the client itself.
 EXIT_UNREACHABLE = 69
@@ -70,6 +72,9 @@ class GuestView:
     running: bool           # an agent.exe runs from that path
     streaming: str | None   # the Moonlight session in progress, if any
     share: bool             # the Console share is mounted
+    launcher: str | None = None   # sha256 of run-agent.ps1, None when absent
+    identity: str | None = None   # sha256 of agent-env.psd1, None when absent
+    strays: tuple = ()      # files retention would remove (names only)
 
 
 def _run(argv, timeout=60):
@@ -157,17 +162,35 @@ PROBE_PS = (
     # files from that letter; the drive letters of the share services
     # (LocalSystem) are global, so no logon sees a letter another does not.
     "$share = Test-Path '" + SHARE_LETTER + ":\\'; "
+    # Digests and names only: agent-env.psd1 carries the enrolment secret,
+    # and every line of guest output ends up in the journal.
+    "$dir = '" + GUEST_AGENT_DIR + "'; "
+    "$h = @{}; foreach ($n in '" + agent_bundle.LAUNCHER_NAME + "','"
+    + agent_bundle.IDENTITY_NAME + "') { $p = Join-Path $dir $n; $h[$n] = $null; "
+    "if (Test-Path $p) { $h[$n] = (Get-FileHash -Algorithm SHA256 -Path $p)"
+    ".Hash.ToLowerInvariant() } }; "
+    "$strays = @(Get-ChildItem -LiteralPath $dir -File -ErrorAction SilentlyContinue | "
+    "Where-Object { $_.Name -match '" + agent_bundle.STRAY_PATTERN + "' } | "
+    "ForEach-Object { $_.Name }); "
     "[Console]::Out.Write((@{sha256 = $sha; running = $run; streaming = $stream; "
-    "share = $share} | ConvertTo-Json -Compress))"
+    "share = $share; launcher = $h['" + agent_bundle.LAUNCHER_NAME + "']; "
+    "identity = $h['" + agent_bundle.IDENTITY_NAME + "']; strays = $strays} "
+    "| ConvertTo-Json -Compress))"
 )
 
 
 def parse_probe(stdout: str) -> GuestView:
     try:
         data = json.loads(stdout.strip())
+        strays = data.get("strays") or ()
+        # Windows PowerShell 5.1 may serialise a one-element array as its item.
+        strays = (strays,) if isinstance(strays, str) else tuple(strays)
         return GuestView(sha256=data["sha256"], running=bool(data["running"]),
                          streaming=data["streaming"] or None,
-                         share=bool(data["share"]))
+                         share=bool(data["share"]),
+                         launcher=data.get("launcher") or None,
+                         identity=data.get("identity") or None,
+                         strays=tuple(sorted(str(n) for n in strays)))
     except (ValueError, KeyError, TypeError) as exc:
         raise SyncError(f"unreadable guest probe answer {stdout.strip()!r}: {exc}") from exc
 
@@ -197,12 +220,29 @@ class Staged:
     host_binary: Path
     guest_script: str
     guest_binary: str
+    # The launcher and its data, when this pass delivers them:
+    # (host path, guest path, sha256), or None.
+    launcher: tuple | None = None
+    identity: tuple | None = None
+
+
+def _write_secret(dest: Path, content: str) -> None:
+    """agent-env.psd1 onto the share: created 0600 under a temporary name
+    (never readable by anyone else, not even for an instant), then renamed."""
+    tmp = dest.with_name(f".tmp-{dest.name}")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, content.encode("ascii"))
+    finally:
+        os.close(fd)
+    os.replace(tmp, dest)
 
 
 def stage(published: desk_agent.PublishedAgent, share: Path,
-          with_binary: bool = True) -> Staged:
-    """Put the binary and update-agent.ps1 on the Console share (the script
-    alone for a rollback).
+          with_binary: bool = True, bundle=None, parts=()) -> Staged:
+    """Put update-agent.ps1 on the Console share, with the binary (not for a
+    rollback or a prune) and, for each name in `parts`, the launcher or its
+    data from `bundle`.
 
     The staged copy is verified against the manifest here too, so a full
     disk or a torn copy is caught on the host rather than refused by the
@@ -222,29 +262,51 @@ def stage(published: desk_agent.PublishedAgent, share: Path,
         desk_agent.verify(published, binary)
     _place(GUEST_SCRIPT, directory / GUEST_SCRIPT.name)
     prefix = f"{SHARE_LETTER}:\\{STAGING_DIR}\\"
+    launcher = identity = None
+    if agent_bundle.LAUNCHER_NAME in parts:
+        dest = directory / agent_bundle.LAUNCHER_NAME
+        _place(agent_bundle.LAUNCHER, dest)
+        launcher = (dest, prefix + dest.name, bundle.launcher_sha256)
+    if agent_bundle.IDENTITY_NAME in parts:
+        dest = directory / agent_bundle.IDENTITY_NAME
+        _write_secret(dest, bundle.identity.render())
+        identity = (dest, prefix + dest.name, bundle.identity_sha256)
     return Staged(host_binary=binary, guest_script=prefix + GUEST_SCRIPT.name,
-                  guest_binary=prefix + name)
+                  guest_binary=prefix + name, launcher=launcher, identity=identity)
 
 
 def unstage(staged: Staged) -> None:
+    """Remove what was staged; agent-env.psd1 above all (the secret)."""
     staged.host_binary.unlink(missing_ok=True)
+    for part in (staged.launcher, staged.identity):
+        if part is not None:
+            part[0].unlink(missing_ok=True)
 
 
 def update_command(staged: Staged, published: desk_agent.PublishedAgent,
-                   rollback: bool = False) -> str:
-    """The cmd.exe line that runs update-agent.ps1 in the guest."""
+                   rollback: bool = False, prune: bool = False) -> str:
+    """The cmd.exe line that runs update-agent.ps1 in the guest. Paths and
+    digests only: no secret ever travels on a command line."""
     if not _VERSION_RE.fullmatch(published.desk_version):
         raise SyncError(f"desk_version {published.desk_version!r} is not a plain "
                         "version string; it is not passed to a guest command line")
-    tail = "-Rollback" if rollback else f'-Source "{staged.guest_binary}"'
+    if rollback:
+        tail = "-Rollback"
+    elif prune:
+        tail = "-Prune"
+    else:
+        tail = f'-Source "{staged.guest_binary}"'
+        for flag, part in (("Launcher", staged.launcher), ("Identity", staged.identity)):
+            if part is not None:
+                tail += f' -{flag}Source "{part[1]}" -{flag}Sha256 {part[2]}'
     return (f'powershell -NoProfile -ExecutionPolicy Bypass -File "{staged.guest_script}" '
             f'-Sha256 {published.sha256} -DeskVersion {published.desk_version} {tail}')
 
 
 def run_update(staged: Staged, published: desk_agent.PublishedAgent,
-               rollback: bool = False):
+               rollback: bool = False, prune: bool = False):
     """(exit code, output) of update-agent.ps1."""
-    code, out, err = winrm("cmd", update_command(staged, published, rollback),
+    code, out, err = winrm("cmd", update_command(staged, published, rollback, prune),
                            UPDATE_TIMEOUT_S)
     return code, (out + (("\n" + err) if err.strip() else "")).strip()
 

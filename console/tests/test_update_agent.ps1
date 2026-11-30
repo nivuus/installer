@@ -52,10 +52,10 @@ function New-Guest([string]$Installed, [string]$Staged, [switch]$NoListener) {
     [pscustomobject]@{ Root = $root; Agent = $agent; State = $state; Source = $src; Exe = $Fake.Exe }
 }
 
-function Run-Update($G, [string]$Sha, [switch]$Rollback) {
+function Run-Update($G, [string]$Sha, [switch]$Rollback, [hashtable]$Extra = @{}) {
     if (-not $Sha) { $Sha = Sha $G.Source }
     $out = & $Script -Source $G.Source -Sha256 $Sha -DeskVersion '9.9.9' -Rollback:$Rollback `
-        -AgentDir $G.Agent -StateDir $G.State -StopTimeoutS 2 -StartTimeoutS 2 -StableS 1 -PollMs 50
+        -AgentDir $G.Agent -StateDir $G.State -StopTimeoutS 2 -StartTimeoutS 2 -StableS 1 -PollMs 50 @Extra
     [pscustomobject]@{ Code = $LASTEXITCODE; Out = ($out -join "`n"); Last = @($out)[-1] }
 }
 
@@ -204,6 +204,96 @@ Check 'operator rollback: the rejected one is kept' (Read-Text "$($g.Exe).reject
 $r = Run-Update $g (Sha $g.Source) -Rollback
 Check 'operator rollback twice: refused, nothing to roll back' $r.Code 30
 Check 'operator rollback twice: agent.exe untouched' (Read-Text $g.Exe) 'good v1'
+
+# --- the launcher and its data: delivered, verified, rolled back together ---------------
+# A staged launcher and agent-env.psd1 on the share, as agent_sync.py puts them.
+function Stage-Launcher($G, [string]$Launcher, [int]$Port = $port) {
+    $l = Join-Path (Split-Path -Parent $G.Source) 'run-agent.ps1'
+    $i = Join-Path (Split-Path -Parent $G.Source) 'agent-env.psd1'
+    Set-Content -Path $l -Value $Launcher -Encoding ASCII
+    Set-Content -Path $i -Encoding ASCII -Value @(
+        '@{', "    SignalingUrl = 'ws://127.0.0.1:$Port'", "    AgentVm = 'vm-1'",
+        "    AgentSecret = 'secret-1'", '}')
+    @{ LauncherSource = $l; LauncherSha256 = (Sha $l); IdentitySource = $i; IdentitySha256 = (Sha $i) }
+}
+$launcherPath = { param($G) Join-Path $G.Agent 'run-agent.ps1' }
+$identityPath = { param($G) Join-Path $G.Agent 'agent-env.psd1' }
+
+$g = New-Guest 'good v1' 'good v1'
+$legacy = Read-Text (& $launcherPath $g)
+$x = Stage-Launcher $g '# launcher v2'
+$r = Run-Update $g -Extra $x
+Check 'launcher: updated' $r.Code 0
+Check 'launcher: run-agent.ps1 is the staged one' (Sha (& $launcherPath $g)) $x.LauncherSha256
+Check 'launcher: agent-env.psd1 is the staged one' (Sha (& $identityPath $g)) $x.IdentitySha256
+Check 'launcher: the hand-edited launcher is kept once' (Read-Text "$(& $launcherPath $g).previous") $legacy
+Check 'launcher: a part the guest never had has no .previous' (Test-Path "$(& $identityPath $g).previous") $false
+Check 'launcher: an unchanged binary is not swapped' (Test-Path "$($g.Exe).previous") $false
+Check 'launcher: a healthy agent runs' (Supervisors) 1
+Check 'launcher: no output line carries the secret' ($r.Out -match 'secret-1') $false
+$Fake.Events.Clear()
+$r = Run-Update $g -Extra $x
+Check 'launcher, second pass: already current' $r.Code 10
+Check 'launcher, second pass: nothing stopped or started' ($Fake.Events.Count) 0
+
+$g = New-Guest 'good v1' 'good v1'
+$x = Stage-Launcher $g '# BROKEN-LAUNCHER'
+$r = Run-Update $g -Extra $x
+Check 'broken launcher: rolled back' $r.Code 40
+Check 'broken launcher: the previous launcher is back' (Read-Text (& $launcherPath $g)) $legacy
+Check 'broken launcher: kept as rejected' ((Read-Text "$(& $launcherPath $g).rejected") -match 'BROKEN') $true
+Check 'broken launcher: the new agent-env.psd1 is withdrawn' (Test-Path (& $identityPath $g)) $false
+Check 'broken launcher: and kept as rejected' (Test-Path "$(& $identityPath $g).rejected") $true
+Check 'broken launcher: a healthy agent runs again' (Supervisors) 1
+
+$g = New-Guest 'good v1' 'good v1'
+$x = Stage-Launcher $g '# launcher v2'
+$x.IdentitySha256 = '0' * 64
+$r = Run-Update $g -Extra $x
+Check 'identity digest mismatch: refused' $r.Code 30
+Check 'identity digest mismatch: launcher untouched' (Read-Text (& $launcherPath $g)) $legacy
+Check 'identity digest mismatch: no staged copy left' (@(Get-ChildItem $g.Agent -Filter '*.new').Count) 0
+Check 'identity digest mismatch: the agent was not stopped' ($Fake.Events -contains 'stop-task') $false
+
+# The endpoint comes from the agent-env.psd1 being installed when the
+# launcher in place carries none.
+$g = New-Guest 'good v1' 'good v1'
+Set-Content -Path (& $launcherPath $g) -Value '# no endpoint here'
+$x = Stage-Launcher $g '# launcher v2'
+$r = Run-Update $g -Extra $x
+Check 'endpoint from the staged identity: updated' $r.Code 0
+
+# --- retention: only the parts, their .previous and .rejected are kept -----------------
+function Add-Strays($G) {
+    foreach ($n in 'agent.exe.sauvegarde-lot17', 'agent.exe.copie-nommee-avant-lot32',
+                   'run-agent.ps1.bak-vars-only', 'agent-env.psd1.old', 'agent.exe.new',
+                   'agent.exe.previous', 'agent.exe.rejected', 'notes.txt') {
+        Set-Content -Path (Join-Path $G.Agent $n) -Value 'x'
+    }
+}
+$kept = 'agent.exe,agent.exe.previous,agent.exe.rejected,notes.txt,run-agent.ps1'
+
+$g = New-Guest 'good v2' 'good v2'
+Add-Strays $g
+$r = Run-Update $g
+Check 'retention on an already-current pass: exit' $r.Code 10
+Check 'retention: only the keep-set is left' ((Get-ChildItem $g.Agent | Sort-Object Name | ForEach-Object { $_.Name }) -join ',') $kept
+Check 'retention: the removed files are named' ($r.Out -match 'retention removed: .*agent\.exe\.sauvegarde-lot17') $true
+
+$g = New-Guest 'good v2' 'good v2'
+Add-Strays $g
+$r = & $Script -Sha256 (Sha $g.Exe) -DeskVersion '9.9.9' -Prune -AgentDir $g.Agent -StateDir $g.State
+Check '-Prune: exit' $LASTEXITCODE 0
+Check '-Prune: result' (@($r)[-1] -like 'RESULT pruned *') $true
+Check '-Prune: only the keep-set is left' ((Get-ChildItem $g.Agent | Sort-Object Name | ForEach-Object { $_.Name }) -join ',') $kept
+Check '-Prune: the agent was neither stopped nor started' ($Fake.Events.Count) 0
+
+$g = New-Guest 'good v2' 'good v2'
+Add-Strays $g
+$Fake.TaskRegistered = $false
+$r = & $Script -Sha256 (Sha $g.Exe) -DeskVersion '9.9.9' -Prune -AgentDir $g.Agent -StateDir $g.State
+Check '-Prune on a guest not provisioned: deferred' $LASTEXITCODE 20
+Check '-Prune on a guest not provisioned: nothing removed' (Test-Path (Join-Path $g.Agent 'agent.exe.new')) $true
 
 $listener.Stop()
 if ($failures.Count -gt 0) {

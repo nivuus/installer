@@ -47,7 +47,8 @@ test:
 	          test_console_guest_steps test_console_guest_ready \
 	          test_console_guest_secret_path \
 	          test_console_nvme_identity test_console_desk_agent \
-	          test_console_agent_sync test_console_share_heal \
+	          test_console_agent_sync test_console_agent_launcher \
+	          test_console_share_heal \
 	          test_vm_wake_gate \
 	          test_retro_marker_bridge \
 	          test_windows_guest_apollo test_windows_guest_autounattend \
