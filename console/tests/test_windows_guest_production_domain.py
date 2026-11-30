@@ -462,9 +462,14 @@ check("tous les partages sont des sous-dossiers",
 # Prove the test's own sys.path reaches console/hardware.py the same way
 # domain.py's lazy `from hardware import HardwareError` does (Step 3) - this
 # is what lets the assertion below reason about the exception domain.py
-# raises for hardware mismatches without re-importing installer/.
+# raises for hardware mismatches without re-importing installer/. The class
+# is defined in console/hw_probe.py and re-exported by console/hardware.py;
+# what matters is that both resolve under console/, never installer/.
 check("HardwareError vient bien de console/hardware.py",
-      hardware.HardwareError.__module__, "hardware")
+      (pathlib.Path(hardware.__file__).resolve().parent,
+       pathlib.Path(sys.modules[hardware.HardwareError.__module__].__file__)
+       .resolve().parent),
+      (REPO / "console", REPO / "console"))
 
 # Everything above calls domain_xml() with explicit arguments and never
 # touches hardware detection. This is the one assertion that actually calls
