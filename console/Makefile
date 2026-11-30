@@ -43,7 +43,8 @@ test:
 	          test_console_host_files test_console_wake_units test_console_activate \
 	          test_console_vm_control_units \
 	          test_console_guest_steps test_console_guest_ready \
-	          test_console_nvme_identity \
+	          test_console_guest_secret_path \
+	          test_console_nvme_identity test_console_desk_agent \
 	          test_vm_wake_gate \
 	          test_retro_marker_bridge \
 	          test_windows_guest_apollo test_windows_guest_autounattend \
@@ -52,11 +53,13 @@ test:
 	          test_windows_guest_media test_windows_guest_payload \
 	          test_windows_guest_pinned_installers \
 	          test_windows_guest_production_domain test_windows_guest_provision \
-	          test_windows_guest_retro_sync test_windows_guest_winrm_exec; do \
+	          test_windows_guest_retro_sync test_windows_guest_winrm_exec \
+	          test_retro_sync_bounds; do \
 	    echo "--- $$t"; \
 	    $(PYTHON) $(CONSOLE_DIR)/tests/$$t.py || exit 1; \
 	done
-	@for t in test_handle_vm_start test_vm_control test_vm_idle_shutdown test_winvm; do \
+	@for t in test_handle_vm_start test_vm_control test_vm_idle_shutdown test_winvm \
+	          test_vm_forward_hooks test_libvirt_hook_dispatcher; do \
 	    echo "--- $$t"; \
 	    bash $(CONSOLE_DIR)/tests/$$t.sh || exit 1; \
 	done
