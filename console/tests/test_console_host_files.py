@@ -114,6 +114,14 @@ for dirpath, _dirnames, filenames in os.walk(hooks_root):
         check(f"{rel} est versionne mais aucune table de install.py ne le pose",
               rel in deployed)
 
+# Same rule for the Python under host/: a program or a module it imports
+# (guest-ready-watch.py's guest_ready_* siblings) that no table places is an
+# ImportError on the target, never in this tree.
+for name in sorted(os.listdir(os.path.join(CONSOLE, "host"))):
+    if name.endswith(".py"):
+        check(f"host/{name} est versionne mais aucune table de install.py ne le pose",
+              f"host/{name}" in deployed)
+
 # The vendored anti-detection patch MUST leave the virtio PCI vendor alone.
 # Upstream renames 0x1af4 to 0x8086; the virtio-win drivers match on
 # VEN_1AF4 and then never bind - measured 2026-09-15: guest up, NIC silent,

@@ -1097,6 +1097,13 @@ prédicats et exécutions — chaque prédicat reste dans le même module que le
 lives ». Restent dus : `retro_sync.py`, `hardware.py`, `fetch_payload.py`,
 `guest-ready-watch.py`.
 
+**Payé pour `guest-ready-watch.py` le 2026-11-30** (778 lignes, marqueur
+retiré) : le script reste le point d'entrée de l'unité et garde la décision
+(`classify()`, l'état, `main()` et l'arrêt du minuteur) ; quatre modules
+`guest_ready_*` posés à côté de lui dans `/usr/local/sbin/` portent les
+sondes. Carte : `docs/claude/installer-console-package.md`, puce « Where the
+guest-ready watch lives ».
+
 ---
 
 ## CI-2 — `ruff format --check` reformaterait 76 fichiers sur 77
