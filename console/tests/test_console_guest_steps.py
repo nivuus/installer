@@ -1312,6 +1312,13 @@ class RecordingChmod:
         os.chmod(path, mode)
 
 
+def _inert_grant_ancestors(path, uid):
+    """The ancestor walk is test_console_qemu_traverse.py's subject. Here it
+    would run the REAL setfacl, for a uid that is not this process's, on the
+    ancestors of the temporary workdir - /tmp/user/0 (0700) on the reference
+    host."""
+
+
 QEMU_UID, QEMU_GID = 64055, 64055  # libvirt-qemu:libvirt-qemu on this host,
 # measured 2026-08-28 via resolve_qemu_owner() itself against the real
 # /var/lib/libvirt/qemu - injected here, never hardcoded in guest_steps.py
@@ -1326,7 +1333,8 @@ with tempfile.TemporaryDirectory() as tmp:
     planned = by_name(steps.plan_steps(
         given, {}, tmp, virsh=FakeVirsh(NO_DOMAIN), runner=runner,
         size_of=lambda d: DISK_BYTES,
-        qemu_owner=lambda: (QEMU_UID, QEMU_GID), chown=chown,
+        qemu_owner=lambda: (QEMU_UID, QEMU_GID),
+        grant_ancestors=_inert_grant_ancestors, chown=chown,
         chmod=chmod,
             definition_on_disk=lambda: False))
     # secrets/ is written by the REAL step, never fabricated: what the
@@ -1402,7 +1410,8 @@ with tempfile.TemporaryDirectory() as tmp:
     build_step = by_name(steps.plan_steps(
         given, {}, tmp, virsh=FakeVirsh(NO_DOMAIN), runner=FakeBuildRunner(),
         size_of=lambda d: DISK_BYTES,
-        qemu_owner=lambda: (QEMU_UID, QEMU_GID), chown=chown,
+        qemu_owner=lambda: (QEMU_UID, QEMU_GID),
+        grant_ancestors=_inert_grant_ancestors, chown=chown,
             definition_on_disk=lambda: False))["build"]
     try:
         build_step.run()
@@ -1428,7 +1437,8 @@ with tempfile.TemporaryDirectory() as tmp:
     build_step = by_name(steps.plan_steps(
         given, {}, tmp, virsh=FakeVirsh(NO_DOMAIN), runner=runner,
         size_of=lambda d: DISK_BYTES,
-        qemu_owner=lambda: (QEMU_UID, QEMU_GID), chown=chown,
+        qemu_owner=lambda: (QEMU_UID, QEMU_GID),
+        grant_ancestors=_inert_grant_ancestors, chown=chown,
         chmod=chmod,
             definition_on_disk=lambda: False))["build"]
 
@@ -1467,7 +1477,8 @@ with tempfile.TemporaryDirectory() as tmp:
     probe = by_name(steps.plan_steps(
         given, {}, tmp, virsh=FakeVirsh(NO_DOMAIN), runner=FakeBuildRunner(),
         size_of=lambda d: DISK_BYTES,
-        qemu_owner=lambda: (QEMU_UID, QEMU_GID), chown=_inert_chown,
+        qemu_owner=lambda: (QEMU_UID, QEMU_GID),
+        grant_ancestors=_inert_grant_ancestors, chown=_inert_chown,
             definition_on_disk=lambda: False))["build"]
     iso_target = pathlib.Path(probe.command[probe.command.index("--output") + 1])
     iso_target.parent.mkdir(parents=True, exist_ok=True)
@@ -1480,7 +1491,8 @@ with tempfile.TemporaryDirectory() as tmp:
     build_step = by_name(steps.plan_steps(
         given, {}, tmp, virsh=FakeVirsh(NO_DOMAIN), runner=runner,
         size_of=lambda d: DISK_BYTES,
-        qemu_owner=lambda: (QEMU_UID, QEMU_GID), chown=chown,
+        qemu_owner=lambda: (QEMU_UID, QEMU_GID),
+        grant_ancestors=_inert_grant_ancestors, chown=chown,
             definition_on_disk=lambda: False))["build"]
     try:
         build_step.already_done()
@@ -1504,7 +1516,8 @@ with tempfile.TemporaryDirectory() as tmp:
     build_step = by_name(steps.plan_steps(
         given, {}, tmp, virsh=FakeVirsh(NO_DOMAIN), runner=FakeBuildRunner(),
         size_of=lambda d: DISK_BYTES,
-        qemu_owner=lambda: (QEMU_UID, QEMU_GID), chown=_inert_chown,
+        qemu_owner=lambda: (QEMU_UID, QEMU_GID),
+        grant_ancestors=_inert_grant_ancestors, chown=_inert_chown,
         chmod=chmod,
             definition_on_disk=lambda: False))["build"]
     build_step.run()
@@ -1522,7 +1535,8 @@ with tempfile.TemporaryDirectory() as tmp:
     build_step = by_name(steps.plan_steps(
         given, {}, tmp, virsh=FakeVirsh(NO_DOMAIN), runner=FakeBuildRunner(),
         size_of=lambda d: DISK_BYTES,
-        qemu_owner=lambda: (QEMU_UID, QEMU_GID), chown=_inert_chown,
+        qemu_owner=lambda: (QEMU_UID, QEMU_GID),
+        grant_ancestors=_inert_grant_ancestors, chown=_inert_chown,
         chmod=chmod,
             definition_on_disk=lambda: False))["build"]
     try:

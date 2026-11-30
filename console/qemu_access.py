@@ -152,12 +152,24 @@ def read_acl(path: Path) -> str:
 def grant_acl(path: Path, uid: int) -> None:
     """Add a named `u:<uid>:x` entry to `path`'s ACL - traverse, nothing more.
 
-    setfacl recomputes the mask as the union of the group class, as the
-    operator's own `setfacl -m u:libvirt-qemu:x` did on 2026-11-30; the named
-    entry only carries `x`, so the mask gains nothing the group did not have
-    beyond that bit.
+    `-n` with an explicit mask, never setfacl's default recomputation: the
+    default sets the mask to the union of the group class, so on a directory
+    an operator narrowed with `chmod 700` after a first grant, a re-grant
+    would hand the owning group back its `r-x` (measured 2026-11-30). Here
+    the mask keeps what it allowed and gains `x` alone; with no mask yet, it
+    starts from the group entry, which is what `setfacl -m` would have
+    computed on the 0750 directory of the field case.
     """
-    subprocess.run(["setfacl", "-m", f"u:{uid}:x", str(path)],
+    group = mask = None
+    for line in read_acl(path).splitlines():
+        parts = line.split("#", 1)[0].strip().split(":")
+        if len(parts) == 3 and parts[0] == "group" and not parts[1]:
+            group = parts[2]
+        elif len(parts) == 3 and parts[0] == "mask":
+            mask = parts[2]
+    base = mask or group or "---"
+    new_mask = base[:2] + "x"
+    subprocess.run(["setfacl", "-n", "-m", f"u:{uid}:x,m::{new_mask}", str(path)],
                    check=True, capture_output=True, text=True)
 
 
@@ -213,9 +225,12 @@ def grant_qemu_ancestor_traverse(
     place. /var/lib/nivuus alone is created, first-come, by the package
     engine's state stamps (installer/packages/state.py), the BIOS tool
     (scripts/bios/nivuus_bios.py), the hardware blackbox (scripts/hw-blackbox.py),
-    the QEMU build (console/host/qemu-anti-detection/build-qemu.sh) and this
-    package's own workdir mkdir - all plain makedirs under root's umask, which
-    is 027 on a hardened host, hence the 0750 measured on 2026-11-30. Fixing
+    nivuus/shell's system install (its NIVUUS_SYSTEM_STATE_DIR), the QEMU
+    build (console/host/qemu-anti-detection/build-qemu.sh), this package's
+    own state writers (guest-ready-watch.py, agent_sync.py, share_heal.py,
+    smartmontools_sync.py, guest_requirements.py) and its workdir mkdir -
+    none of them sets a mode, so root's umask decides, and it is 027 on a
+    hardened host: hence the 0750 measured on 2026-11-30. Fixing
     each creator to 0755 would open the directory to every local account,
     still lose to a creator outside the suite, and say nothing of a
     `guest_workdir` answer placed anywhere else. The need is this package's:

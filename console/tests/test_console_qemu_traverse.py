@@ -54,9 +54,9 @@ class FakeStat:
 class FakeFs:
     """Directories with a mode, an owner and POSIX ACL entries.
 
-    grant() behaves like `setfacl -m u:<uid>:x`: it adds the named entry and
-    recomputes the mask as the union of the group class, which is what
-    setfacl does unless told -n.
+    grant() behaves like qemu_access.grant_acl(): it adds the named entry and
+    gives the mask `x` on top of what it (or, with no mask yet, the group
+    entry) already allowed - never setfacl's union recomputation.
     """
 
     def __init__(self, dirs):
@@ -93,7 +93,10 @@ class FakeFs:
             return
         d = self.dirs[str(path)]
         d["users"][uid] = "--x"
-        d["mask"] = "r-x"
+        group = d["mode"] >> 3 & 7
+        base = d.get("mask") or (("r" if group & 4 else "-")
+                                 + ("w" if group & 2 else "-") + "-")
+        d["mask"] = base[:2] + "x"
 
 
 def field_tree():
@@ -228,19 +231,43 @@ if shutil.which("setfacl") and shutil.which("getfacl"):
         parent = pathlib.Path(tmp) / "nivuus"
         (parent / "guest").mkdir(parents=True)
         os.chmod(parent, 0o750)
+
+        def contained_stat(path):
+            """Real stat inside the scratch tree; everything above it reads
+            as o+x, so the REAL setfacl never touches a directory this suite
+            does not own (TMPDIR is /tmp/user/0, 0700, on the reference host)."""
+            if pathlib.Path(path) == parent or parent in pathlib.Path(path).parents:
+                return os.stat(path)
+            return FakeStat(0o755)
+
+        acl_supported = True
         try:
-            qemu_access.grant_qemu_ancestor_traverse(parent / "guest", QEMU_UID)
+            qemu_access.grant_qemu_ancestor_traverse(
+                parent / "guest", QEMU_UID, stat_fn=contained_stat)
         except steps.GuestBuildError as exc:
+            # Only a filesystem without ACLs is a skip; any other refusal -
+            # a wrong argv, an unparsed output - is a failure.
+            if "Operation not supported" not in str(exc):
+                raise
+            acl_supported = False
             print(f"(real-tool case skipped: {exc})")
-        else:
+        if acl_supported:
             acl = qemu_access.read_acl(parent)
             check("real setfacl: the named entry is traverse only",
                   f"user:{QEMU_UID}:--x" in acl, True)
             check("real setfacl: the mode bits for others are unchanged",
                   os.stat(parent).st_mode & 0o007, 0)
             qemu_access.grant_qemu_ancestor_traverse(
-                parent / "guest", QEMU_UID,
+                parent / "guest", QEMU_UID, stat_fn=contained_stat,
                 grant_acl=lambda p, u: failures.append(f"re-granted {p}"))
+            # An operator narrows it after the fact: chmod rewrites the mask
+            # to ---, the entry stops working, the next pass re-grants - and
+            # must not hand the group back the r-x the operator removed.
+            os.chmod(parent, 0o700)
+            qemu_access.grant_qemu_ancestor_traverse(
+                parent / "guest", QEMU_UID, stat_fn=contained_stat)
+            check("real setfacl: a re-grant after chmod 700 adds x to the mask only",
+                  "mask::--x" in qemu_access.read_acl(parent), True)
 else:
     print("(real-tool case skipped: getfacl/setfacl not installed here)")
 
