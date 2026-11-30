@@ -42,4 +42,4 @@ foreach ($root in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Fold
         }
     }
 }
-Write-Host 'Explorer navigation pane: Windows shortcuts hidden
+Write-Host 'Explorer navigation pane: Windows shortcuts hidden'
