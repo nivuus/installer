@@ -62,9 +62,15 @@ that started in between. When the update follows `nivuus update desk`
 directly, desk's own activation has just restarted the platform, which
 already closed every desk session.
 
+ONE PASS AT A TIME on the host (agent_sync_lock.py): the unit and a pass
+run by hand share the staging directory and the state file, and
+update-agent.ps1's mutex only covers the guest. A pass that finds another
+one running does nothing and says DEFERRED.
+
 Exit status: 0 when the guest is in sync, updated, or legitimately waiting
-(deferred, held, awaiting adoption); 1 when something needs a human
-(refused, rolled back, rollback failed, an unexpected error).
+(deferred, held, awaiting adoption, another pass running); 1 when something
+needs a human (refused, rolled back, rollback failed, an unexpected error,
+a --reject that could not run).
 
 Waiting states (deferred, held, awaiting adoption) are logged once, when
 they begin, not at every tick.
@@ -90,6 +96,7 @@ sys.path.insert(0, str(HERE.parent))
 import desk_agent  # noqa: E402
 import agent_bundle  # noqa: E402
 import agent_sync_guest as guest  # noqa: E402
+import agent_sync_lock  # noqa: E402
 
 STATE_ENV = "NIVUUS_AGENT_SYNC_STATE"
 STATE_DEFAULT = "/var/lib/nivuus/guest-agent-sync.json"
@@ -278,6 +285,26 @@ def reject(args, host, state, published) -> int:
 
 
 def sync(args, host=guest.Host) -> int:
+    """One pass, under the host-wide lock (agent_sync_lock.py). A pass that
+    finds another one running touches nothing, the state file included: a
+    plain pass or a dry run is a waiting state (OK, the timer comes back);
+    --reject, which no tick replays, needs the operator to run it again."""
+    try:
+        with agent_sync_lock.exclusive() as held:
+            if held:
+                return converge(args, host)
+    except agent_sync_lock.LockError as exc:
+        raise guest.SyncError(str(exc)) from exc
+    flags = [f"--{name.replace('_', '-')}" for name in ("adopt", "retry", "reject")
+             if getattr(args, name)]
+    log("warning" if flags else "info", "deferred: another agent-sync run is in progress on this host "
+                f"(lock {agent_sync_lock.lock_path()}); nothing was done"
+                + (f", {' '.join(flags)} was not applied: run it again once that "
+                   "run has ended" if flags else ""))
+    return NEEDS_HUMAN if args.reject else OK
+
+
+def converge(args, host) -> int:
     state = load_state()
     published, waiting = read_publication()
     if waiting:

@@ -311,9 +311,20 @@ the published binary and restores `agent.exe.previous` when the operator
 finds a fault the probe cannot see, such as capture, audio, microphone or
 gamepad. State is kept in `/var/lib/nivuus/guest-agent-sync.json`.
 
+One pass runs at a time on the host: each holds a lock on
+`/run/nivuus/agent-sync.lock` from start to end, `--dry-run`, `--adopt`,
+`--retry` and `--reject` included. A pass that finds another one running
+changes nothing and logs `deferred: another agent-sync run is in progress on
+this host`. It exits 0, since the timer comes back, except with `--reject`,
+which exits 1 so the operator runs it again. Before this lock (2026-11-30) a
+hand-run pass that overlapped the unit was deferred by the guest, then
+unstaged the binary the unit's pass was still delivering, and that pass
+ended `refused`.
+
 Tests:
 
-- `tests/test_console_agent_sync.py` covers the host side.
+- `tests/test_console_agent_sync.py` covers the host side, and
+  `tests/test_console_agent_sync_lock.py` two passes that overlap.
 - `make -C console test-guest-ps` runs the real script under pwsh against
   `tests/fake_guest_agent.ps1`.
 

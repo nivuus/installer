@@ -222,6 +222,20 @@ things about it are easy to break:
   directory and unstaged after the call. The health probe cannot tell a wrong
   secret from a right one unless the platform closes the connection.
 
+* **One agent_sync pass at a time on the host (2026-11-30).** The unit (its
+  path unit after `nivuus update desk`) and a hand-run pass overlapped in
+  production: both staged the same content-addressed
+  `.nivuus-agent/agent-<sha256>.exe`, `update-agent.ps1`'s guest mutex
+  deferred the second, whose `finally: unstage` deleted the first one's
+  binary mid-transaction (`RESULT refused Cannot find path`), held for the
+  boot. A guest-side lock never protects host-side shared files. Every pass
+  now holds a non-blocking flock on `/run/nivuus/agent-sync.lock`
+  (`guest/agent_sync_lock.py`, override `NIVUUS_AGENT_SYNC_LOCK`) around the
+  whole pass; a pass that finds it taken touches nothing and says DEFERRED
+  (exit 0; 1 for `--reject`, which no tick replays). Nothing else stages into
+  `.nivuus-agent`. `smartmontools_sync.py` has the same stage/`finally`-unlink
+  shape in `.nivuus-tools` and no host lock (not fixed here).
+
 * **The virtio-fs shares die at every wake from S4, and the host heals them
   (2026-11-30).** S4 ends QEMU, so the wake runs new `virtiofsd` processes;
   Windows resumes the old `virtiofs.exe`, which sends `FUSE_INIT` only from

@@ -21,6 +21,10 @@ TimeoutStartSec=20min
 # /var/lib/nivuus/guest/secrets, stages the binary and update-agent.ps1 on the
 # Console share (/media/data/Console/.nivuus-agent, a temporary file in that
 # same directory, then a rename) and writes its state to /var/lib/nivuus.
+# It holds a flock on /run/nivuus/agent-sync.lock for the whole pass, so a
+# pass run by hand while this unit runs defers instead of unstaging the
+# binary this one is delivering (agent_sync_lock.py); /run is shared with
+# every root shell, nothing here makes it private.
 # None of those paths is under /usr, /boot, /etc or a home directory.
 # Left out on purpose: MemoryDenyWriteExecute (pywinrm's NTLM goes through
 # cffi/cryptography), ProtectHome=yes (virsh as root reads
