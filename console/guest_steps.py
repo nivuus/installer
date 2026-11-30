@@ -395,6 +395,8 @@ BUILD_INPUT_EXCLUDED = {
     # Host-side: parses what guest-ready-watch.py reads from the guest's
     # state directory over WinRM.
     "provision_state.py": "read by the host's readiness watch, not in the image",
+    # Host-side: applies desk's declared guest requirements over WinRM.
+    "guest_requirements.py": "runs on the host after provisioning, not in the image",
 }
 
 
