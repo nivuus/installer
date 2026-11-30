@@ -489,10 +489,13 @@ with tempfile.TemporaryDirectory() as _dmi:
 check("pas de DMI du tout rend un dict vide",
       hardware.host_smbios(root="/nonexistent/dmi"), {})
 
-# La lecture ne doit pas laisser DMI_ROOT deplace derriere elle.
-_avant = hardware.DMI_ROOT
+# La lecture ne doit pas laisser DMI_ROOT deplace derriere elle. Lu sur
+# hw_smbios, le module qui le definit et que host_smbios() deplace :
+# hardware.DMI_ROOT n'en est qu'une copie, qui ne bougerait jamais.
+import hw_smbios  # noqa: E402
+_avant = hw_smbios.DMI_ROOT
 hardware.host_smbios(root="/nonexistent/dmi")
-check("DMI_ROOT restaure apres lecture", hardware.DMI_ROOT, _avant)
+check("DMI_ROOT restaure apres lecture", hw_smbios.DMI_ROOT, _avant)
 
 if failures:
     print(f"FAIL ({len(failures)})")
