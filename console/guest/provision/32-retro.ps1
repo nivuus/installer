@@ -142,12 +142,11 @@ try {
     if (-not (Test-Path $wheels)) {
         throw "$wheels est absent : la charge utile ne porte pas le paquet retro (fetch_payload.py --retro)"
     }
-    # 2>&1 n est pas cosmetique : pip ecrit A COUP SUR sur son flux d erreur
-    # l avertissement « installed in ... which is not on PATH » (le PATH MACHINE a
-    # change, pas celui de ce processus deja lance), et 5.1 sous
-    # $ErrorActionPreference = 'Stop' promeut ce flux en erreur terminante - une
-    # installation REUSSIE se solderait alors par un echec de provisionnement.
-    & $python -m pip install --no-index --find-links $wheels --upgrade retro 2>&1 |
+    # Under 'Stop', PowerShell 5.1 turns ANY native stderr line into a terminating
+    # error, 2>&1 or not (measured on the guest 2026-11-30: pip's PATH warning
+    # killed the first real run). Native calls get a 'Continue' scoped to their
+    # block; success is judged on $LASTEXITCODE, which still propagates.
+    & { $ErrorActionPreference = 'Continue'; & $python -m pip install --no-warn-script-location --no-index --find-links $wheels --upgrade retro 2>&1 } |
         ForEach-Object { Write-Host "$_" }
     if ($LASTEXITCODE -ne 0) { throw "pip install retro a rendu $LASTEXITCODE" }
     $retroExe = Join-Path $PythonRoot 'Scripts\retro.exe'
@@ -156,7 +155,7 @@ try {
     # elle decrirait le paquet PRECEDENT - le mensonge meme que cette cle
     # existe pour empecher. Un echec ne leve pas : argparse rend 2 sur un
     # paquet anterieur a cette sous-commande, et c est le constat cherche.
-    $identite = @(& $retroExe identite 2>&1 | ForEach-Object { "$_" })
+    $identite = @(& { $ErrorActionPreference = 'Continue'; & $retroExe identite 2>&1 } | ForEach-Object { "$_" })
     if ($LASTEXITCODE -eq 0 -and $identite.Count -gt 0) { $RetroPackage = $identite[0].Trim() }
     Write-Host "paquet retro installe : $RetroPackage"
 
@@ -164,7 +163,8 @@ try {
     # installes sous D:\Emulation. Idempotent (.retro-version par emulateur).
     # Meme redirection, meme raison qu au pip ; et le rapport doit arriver dans le
     # temoin, pas seulement dans la transcription.
-    $installOutput = @(& $retroExe install --emulation-root $EmulationRoot 2>&1 |
+    $installOutput = @(& { $ErrorActionPreference = 'Continue'
+                           & $retroExe install --emulation-root $EmulationRoot 2>&1 } |
                        ForEach-Object { "$_" })
     $installExit = $LASTEXITCODE
     $installOutput | ForEach-Object { Write-Host $_ }
