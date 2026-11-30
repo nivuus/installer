@@ -78,7 +78,8 @@ from guest_fingerprint import (  # noqa: E402,F401
     build_stamp_path, package_inputs, payload_tree, undeclared_guest_modules,
     write_build_stamp)
 from guest_payload_step import (  # noqa: E402,F401
-    PAYLOAD_AGENT_DIR, agent_staged, payload_done, payload_witnesses)
+    PAYLOAD_AGENT_DIR, agent_staged, payload_done, payload_witnesses,
+    retro_wanted)
 from guest_secret_step import (  # noqa: E402
     secret_answer, secrets_done, write_secrets)
 from guest_step import (  # noqa: E402,F401
@@ -139,7 +140,8 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
                chmod: Callable[[str, int], None] | None = None,
                sleep: Callable[[float], None] | None = None,
                definition_on_disk: Callable[[], bool] | None = None,
-               published_agent: Callable[[], object] | None = None
+               published_agent: Callable[[], object] | None = None,
+               retro_marker: str | None = None
                ) -> list[Step]:
     """The six steps, in order, for this host's answers. Runs nothing.
 
@@ -167,6 +169,11 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
 
     secrets = {key: secret_answer(answers, key) for key in SECRET_FILES}
     retro_flag = _retro_flag(answers)
+    # What the payload must carry, decided like fetch_payload.py and build.py
+    # decide it (see retro_wanted). `retro_marker` is injectable for the
+    # same reason as definition_on_disk: the real one is /etc/nivuus/retro.json
+    # on whatever machine runs the suite.
+    retro = retro_wanted(answers, retro_marker)
     disk_mode, disk_mode_explicit = requested_disk_mode(answers)
     # NEVER synthesised: --target-disk-verified is build.py's record that a
     # HUMAN checked which disk this is. Inventing it here would forge that
@@ -256,7 +263,8 @@ def plan_steps(answers: Mapping[str, object], hw: Mapping[str, object],
         Step("secrets", lambda: secrets_done(secret_paths, secrets),
              lambda: write_secrets(secret_dir, secret_paths, secrets), None, None,
              "write the three 0600 files build.py reads its secrets from"),
-        Step("payload", lambda: payload_done(payload_dir, published_agent),
+        Step("payload",
+             lambda: payload_done(payload_dir, published_agent, retro),
              lambda: runner(payload_cmd), payload_cmd,
              None, "fetch the offline payload binaries"),
         Step("build", image.build_done, image.build_run, build_cmd, image.fingerprint,

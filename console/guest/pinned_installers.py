@@ -83,6 +83,42 @@ PINNED = (
 )
 
 
+# The `retro` package, as nivuus/retro RELEASES it - kept out of PINNED on
+# purpose: PINNED is fetched, pruned and witnessed for every payload, and
+# retrogaming is optional (fetch_payload.py --retro).
+#
+# A released wheel and not a checkout. fetch_payload.py used to BUILD the
+# wheel from <console>/../../retro, which is packages/retro on a development
+# tree but /opt/retro once this package is installed under
+# /opt/nivuus-packages/console - a path nothing on a target creates, so
+# `retro: true` could only succeed on a host where someone had cloned the
+# repository there by hand (the reference host, 2026-11-30). nivuus/retro's
+# own release workflow builds the wheel on every merge to main and attaches
+# it, with a SHA256SUMS, to a GitHub release: that is the artefact pinned
+# here, by version AND digest, like the vendor installers above.
+#
+# The file name is the release asset's, verbatim: the wheel's version is the
+# identity its in-tree backend burns in at build time
+# (0.1.0+<timestamp>.<digest>.g<sha>, see retro's pyproject.toml), and
+# retro_sync.py reads that identity back from the wheel to check the console
+# runs it. v1.7.0's wheel was built from 22afdd4, the tag's commit; its
+# digest is the one the release's SHA256SUMS lists, re-measured on
+# 2026-11-30 by downloading the asset. Bumping it means changing the
+# version, the file name and the digest together, from the new release.
+RETRO_VERSION = "1.7.0"
+_RETRO_WHEEL_FILENAME = ("retro-0.1.0+20260927195035.f2e75fd5.g22afdd4-"
+                         "py3-none-any.whl")
+RETRO_WHEEL = PinnedInstaller(
+    name="retro-wheel",
+    subdir="retro/wheels",
+    filename=_RETRO_WHEEL_FILENAME,
+    # GitHub escapes the `+` of the asset name as %2B in its download URL.
+    url=("https://github.com/nivuus/retro/releases/download/"
+         f"v{RETRO_VERSION}/{_RETRO_WHEEL_FILENAME.replace('+', '%2B')}"),
+    sha256="fc30b91573272cd409e755fef2ee4316f97c0efb5d2ebf99ea93b69b82c489de",
+)
+
+
 def pin(name: str) -> PinnedInstaller:
     """The pinned installer called `name`; KeyError when there is none."""
     for item in PINNED:

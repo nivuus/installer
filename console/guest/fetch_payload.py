@@ -73,6 +73,7 @@ from winget_payload import (WINGET_BASE_URL, WINGET_BUNDLE_NAME,  # noqa: F401
 # publishes its agent, shared with build.py and guest_steps.py.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import desk_agent  # noqa: E402
+import retro as retro_marker  # noqa: E402
 
 
 STEAM_URL = "https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe"
@@ -108,8 +109,9 @@ RETRO_PYTHON_URL = (f"https://www.python.org/ftp/python/{RETRO_PYTHON_VERSION}"
                     f"/python-{RETRO_PYTHON_VERSION}-amd64.exe")
 RETRO_DIRNAME = "retro"
 RETRO_WHEELS_DIRNAME = "wheels"
-# packages/retro, the neighbouring repository this payload installs from.
-RETRO_SRC = Path(__file__).resolve().parents[2].parent / "retro"
+# The retro wheel itself is NOT built here by default: it is the release
+# pinned in pinned_installers.RETRO_WHEEL. --retro-src remains, as an
+# explicit override, for a developer who wants a checkout on a test guest.
 
 
 def py_tag(version: str = RETRO_PYTHON_VERSION) -> str:
@@ -153,25 +155,22 @@ def resolve_retro(cli_value: bool | None, marker_path: str | None = None) -> boo
     """
     if cli_value is not None:
         return cli_value
-    # Local import on purpose: build.py pulls jinja2, and this fetcher must
-    # stay runnable with the standard library alone. Only the "no flag given"
-    # path needs it, and if it cannot be had, the remedy is named.
-    try:
-        import build
-    except ImportError as exc:
-        raise FetchError(
-            f"cannot read the retro marker recorded by the install wizard: "
-            f"importing build.py failed ({exc}). Pass --retro or --no-retro "
-            "explicitly to say what this payload must carry.") from exc
-    return build.read_retro_marker(marker_path or build.DEFAULT_RETRO_MARKER)
+    # console/retro.py, the reader build.py re-exports: standard library
+    # only, so this fetcher no longer has to import build.py (and jinja2).
+    return retro_marker.read_retro_marker(marker_path)
 
 
-def plan_downloads(drivers_dir: Path, retro: bool = False) -> list[Download]:
+def plan_downloads(drivers_dir: Path, retro: bool = False,
+                   pinned_retro_wheel: bool = True) -> list[Download]:
     """Pure: what would be fetched, and where each file would land.
 
     The retro artefacts are appended ONLY when the operator asked for
     retrogaming: an installation without it has no reason to grow by an
     interpreter, an extractor and a wheelhouse it will never open.
+
+    `pinned_retro_wheel` is False only for a --retro-src build, which makes
+    its own wheel from a checkout: fetching the release beside it would only
+    be removed again by build_retro_wheels().
     """
     winget_dir = drivers_dir / WINGET_DIRNAME
     items = [
@@ -205,6 +204,11 @@ def plan_downloads(drivers_dir: Path, retro: bool = False) -> list[Download]:
             Download("retro-python", RETRO_PYTHON_URL,
                      retro_dir / f"python-{RETRO_PYTHON_VERSION}-amd64.exe"),
         ]
+        if pinned_retro_wheel:
+            wheel = pinned_installers.RETRO_WHEEL
+            items.append(Download(wheel.name, wheel.url,
+                                  drivers_dir / wheel.subdir / wheel.filename,
+                                  wheel.sha256))
     return items
 
 
@@ -271,8 +275,15 @@ def _pip(args: list[str], what: str) -> None:
                          f"{proc.stderr.strip()[-1200:]}")
 
 
-def build_retro_wheels(retro_src: Path, drivers_dir: Path) -> Path:
-    """Build the `retro` wheel and gather its WINDOWS dependencies.
+def build_retro_wheels(retro_src: Path | None, drivers_dir: Path) -> Path:
+    """Complete the `retro` wheelhouse with the wheel's WINDOWS dependencies.
+
+    The wheel is the release pinned in pinned_installers.RETRO_WHEEL, which
+    plan_downloads() fetched and checked against its digest - unless
+    `retro_src` names a checkout, the explicit developer override, in which
+    case it is built from there instead. Either way exactly ONE retro wheel
+    is left: two versions side by side would leave "which one does the guest
+    install?" to pip's ordering, and drivers/ persists between builds.
 
     The guest installs the package with `pip install --no-index`, so the
     whole dependency closure has to be here: provisioning must not depend on
@@ -284,28 +295,39 @@ def build_retro_wheels(retro_src: Path, drivers_dir: Path) -> Path:
     pybcj...) are COMPILED, and resolving them for the build host would
     quietly stage Linux .so wheels that no guest can install.
     """
-    if not (retro_src / "pyproject.toml").is_file():
-        raise FetchError(
-            f"no retro package at {retro_src}: pass --retro-src pointing at "
-            "the packages/retro checkout this payload should install")
     wheels = drivers_dir / RETRO_DIRNAME / RETRO_WHEELS_DIRNAME
     wheels.mkdir(parents=True, exist_ok=True)
-    # Drop any previously built retro wheel first: two versions side by side
-    # would leave "which one does the guest install?" to pip's ordering.
-    for stale in wheels.glob("retro-*.whl"):
-        stale.unlink()
-    _pip(["wheel", "--no-deps", "--wheel-dir", str(wheels), str(retro_src)],
-         f"building the retro wheel from {retro_src}")
-    built = list(wheels.glob("retro-*.whl"))
-    if len(built) != 1:
-        raise FetchError(f"expected exactly one retro wheel in {wheels}, "
-                         f"got {[w.name for w in built]}")
+    pinned = pinned_installers.RETRO_WHEEL.filename
+    if retro_src is None:
+        for stale in wheels.glob("retro-*.whl"):
+            if stale.name != pinned:
+                stale.unlink()
+        wheel = wheels / pinned
+        if not wheel.is_file():
+            raise FetchError(
+                f"the pinned retro wheel {pinned} is not in {wheels}: it is "
+                "downloaded with the other --retro artefacts, so this run "
+                "skipped or lost it")
+    else:
+        if not (retro_src / "pyproject.toml").is_file():
+            raise FetchError(
+                f"no retro package at {retro_src}: --retro-src must point at "
+                "a nivuus/retro checkout (omit it to use the pinned release)")
+        for stale in wheels.glob("retro-*.whl"):
+            stale.unlink()
+        _pip(["wheel", "--no-deps", "--wheel-dir", str(wheels), str(retro_src)],
+             f"building the retro wheel from {retro_src}")
+        built = list(wheels.glob("retro-*.whl"))
+        if len(built) != 1:
+            raise FetchError(f"expected exactly one retro wheel in {wheels}, "
+                             f"got {[w.name for w in built]}")
+        wheel = built[0]
     # --platform/--python-version are load-bearing, not decoration: without
     # them pip resolves for THIS host, and a Linux build machine would stage
     # manylinux .so wheels that no guest can install.
     tag = py_tag(RETRO_PYTHON_VERSION)
     _pip(["download", "--only-binary=:all:", "--platform", "win_amd64",
-          "--python-version", tag, "--dest", str(wheels), str(built[0])],
+          "--python-version", tag, "--dest", str(wheels), str(wheel)],
          f"downloading the retro dependencies for cp{tag} win_amd64")
     return wheels
 
@@ -324,11 +346,14 @@ def main(argv=None) -> int:
              "installer and the retro wheelhouse, ~30 MB) on or off; without "
              "this flag, defaults to whatever the install wizard recorded on "
              "this host, exactly like build.py")
-    ap.add_argument("--retro-src", default=str(RETRO_SRC),
-                    help="checkout of the retro package to build the wheel "
-                         f"from (default: {RETRO_SRC})")
+    ap.add_argument("--retro-src", default=None,
+                    help="build the retro wheel from this nivuus/retro "
+                         "checkout instead of using the pinned release "
+                         f"(v{pinned_installers.RETRO_VERSION}); a developer "
+                         "override, never passed by activate")
     args = ap.parse_args(argv)
     drivers = Path(args.drivers_dir)
+    retro_src = Path(args.retro_src) if args.retro_src else None
     try:
         retro = resolve_retro(args.retro)
         print("retrogaming: " + ("enabled" if retro else "disabled") + (
@@ -351,7 +376,8 @@ def main(argv=None) -> int:
             print(f"  winget: removed the stale {gone}")
         for gone in pinned_installers.prune_stale(drivers):
             print(f"  removed the stale installer {gone}")
-        for item in plan_downloads(drivers, retro=retro):
+        for item in plan_downloads(drivers, retro=retro,
+                                   pinned_retro_wheel=retro_src is None):
             print(f"  {item.name} sha256 {fetch(item, drivers)}")
         extract_virtio(drivers / BUILD_CACHE_DIRNAME / "virtio-win.iso", drivers)
         extract_winget_deps(
@@ -362,7 +388,7 @@ def main(argv=None) -> int:
         if retro:
             for gone in prune_stale_retro(drivers):
                 print(f"  retro: removed the stale {gone}")
-            wheels = build_retro_wheels(Path(args.retro_src), drivers)
+            wheels = build_retro_wheels(retro_src, drivers)
             names = sorted(w.name for w in wheels.glob("*.whl"))
             print(f"  retro: {len(names)} wheels in {wheels}")
             print("    " + ", ".join(names))
