@@ -13,6 +13,7 @@
 param([Parameter(Mandatory = $true)][string]$PayloadRoot)
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PayloadRoot 'provision\assets\native.ps1')
 
 # Same order as domain.py's SHARES. The letters start at E: because C: is the
 # disposable system and D: the games partition.
@@ -48,10 +49,10 @@ foreach ($s in $Shares) {
     $name = "NivuusShare_$($s.Tag)"
     # One service per share: the packaged VirtioFsSvc mounts a SINGLE tag (on
     # Z:), so four shares need four instances with their own tag and letter.
-    sc.exe delete $name 2>&1 | Out-Null
+    Invoke-Native { sc.exe delete $name } | Out-Null
     $bin = "`"$installed`" -t $($s.Tag) -m $($s.Letter):"
-    sc.exe create $name binPath= $bin start= auto DisplayName= "Nivuus share $($s.Tag)" 2>&1 | Out-Null
-    sc.exe failure $name reset= 86400 actions= restart/5000/restart/10000/restart/30000 2>&1 | Out-Null
+    Invoke-Native { sc.exe create $name binPath= $bin start= auto DisplayName= "Nivuus share $($s.Tag)" } | Out-Null
+    Invoke-Native { sc.exe failure $name reset= 86400 actions= restart/5000/restart/10000/restart/30000 } | Out-Null
     # SANS CE DRAPEAU, LES ACTIONS DE REPRISE CI-DESSUS NE SERVENT A RIEN DANS
     # NOTRE CAS. Par defaut le SCM ne les declenche que si le service meurt sans
     # avoir annonce SERVICE_STOPPED — un plantage. virtiofs.exe, lui, SORT
@@ -61,11 +62,11 @@ foreach ($s in $Shares) {
     # normal, ne reessayait jamais, et le partage restait absent jusqu au
     # prochain provisionnement. failureflag= 1 etend la reprise aux sorties en
     # erreur, ce qui est exactement le mode d echec qu on observe ici.
-    sc.exe failureflag $name 1 2>&1 | Out-Null
+    Invoke-Native { sc.exe failureflag $name 1 } | Out-Null
     if ($taken -contains $s.Letter) {
         Write-Host "$($s.Tag): $($s.Letter): still held by an optical drive, will mount at next boot"
     } else {
-        sc.exe start $name 2>&1 | Out-Null
+        Invoke-Native { sc.exe start $name } | Out-Null
     }
 }
 

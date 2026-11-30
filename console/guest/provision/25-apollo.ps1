@@ -58,6 +58,7 @@ $config = Join-Path $root 'config'
 
 # --- The junction. See provision\assets\apollo-junction.ps1 for the
 # maneuver itself (split out to keep this file under 200 lines).
+. (Join-Path $PayloadRoot 'provision\assets\native.ps1')
 . (Join-Path $PayloadRoot 'provision\assets\apollo-junction.ps1')
 Set-ApolloConfigJunction -Config $config -ApolloState $ApolloState
 Write-Host "config junctioned to $ApolloState"

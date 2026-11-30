@@ -55,7 +55,10 @@ function Finish([int]$Code, [string]$Word, [string]$Detail) {
 # the second word of the first line. $null when absent, '' when unreadable.
 function Get-InstalledVersion {
     if (-not (Test-Path -LiteralPath $Smartctl)) { return $null }
-    $first = @(& $Smartctl --version 2>$null) | Select-Object -First 1
+    # Standalone script (the host stages it alone), so no native.ps1: the
+    # same 'Continue' scope, inline. See native.ps1 for why it is needed.
+    $first = @(& { $ErrorActionPreference = 'Continue'; & $Smartctl --version 2>$null }) |
+        Select-Object -First 1
     if ("$first" -match '^smartctl (\S+) ') { return $Matches[1] }
     return ''
 }

@@ -325,6 +325,9 @@ def verify_staged(dest_root: Path) -> None:
         # s'etait creee lors du passage a apps.json.j2.
         "provision/assets/steam-cursor.ps1",
         "provision/assets/apollo-junction.ps1",
+        # Invoke-Native, dot-sourced by stages 25, 32, 33, 35 and copied by
+        # 34: absent, each dies on its first native call.
+        "provision/assets/native.ps1",
         # Depuis le 2026-08-30 explorer.exe est le shell (sans lui aucune
         # application UWP ne s active, donc pas d ouverture de session Xbox) :
         # ces deux-la sont des taches AtLogOn, plus un shell.

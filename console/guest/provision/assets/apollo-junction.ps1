@@ -7,6 +7,7 @@
     - the most delicate one in the whole sub-project - and cutting along that
     seam keeps it intact instead of shortening comments that earn their keep.
 
+    Needs Invoke-Native (assets\native.ps1), dot-sourced by the stage.
     Dot-source this file, then call:
         Set-ApolloConfigJunction -Config $config -ApolloState $ApolloState
 #>
@@ -84,7 +85,7 @@ function Set-ApolloConfigJunction {
                 Remove-Item -Path $Config -Recurse -Force
             }
         }
-        $mklinkOutput = cmd.exe /c "mklink /J `"$Config`" `"$ApolloState`"" 2>&1
+        $mklinkOutput = Invoke-Native { cmd.exe /c "mklink /J `"$Config`" `"$ApolloState`"" }
         if ($LASTEXITCODE -ne 0) {
             throw "mklink /J failed (exit $LASTEXITCODE) linking '$Config' -> '$ApolloState': $mklinkOutput"
         }

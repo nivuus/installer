@@ -38,6 +38,8 @@ if (-not (Test-Path $resolver)) {
 }
 # xbox-stack.ps1 D ABORD : gaming-services.ps1 le dot-source des son chargement,
 # donc il doit deja etre a cote quand la ligne suivante s execute.
+Copy-Item -Path (Join-Path $PayloadRoot 'provision\assets\native.ps1') `
+          -Destination (Join-Path $GamingDir 'native.ps1') -Force
 Copy-Item -Path (Join-Path $PayloadRoot 'provision\assets\xbox-stack.ps1') `
           -Destination (Join-Path $GamingDir 'xbox-stack.ps1') -Force
 Copy-Item -Path (Join-Path $PayloadRoot 'provision\assets\gaming-services.ps1') `
