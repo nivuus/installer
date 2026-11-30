@@ -1,0 +1,8 @@
+apiVersion: nivuus.dev/v1
+name: group-reader
+version: 1.0.0
+label: "Fixture : hook install reading the target's groups"
+tier: userspace
+
+hooks:
+  install: hooks/install.py

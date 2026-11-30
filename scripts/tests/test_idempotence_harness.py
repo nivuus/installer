@@ -243,6 +243,42 @@ with tempfile.TemporaryDirectory() as tmp:
     status = harness_main(["--package", keeper, "--rollback-from", v2])
     check("the command line reaches the rollback proof", status, 1)
 
+# --- the scratch root looks like a real Debian target ---------------------- #
+# A real install hook runs on a debootstrapped trixie root, where etc/group
+# and etc/passwd always exist. A hook that resolves a group there instead of
+# guessing a GID must not be failed by an empty scratch root.
+status, report = check_package(str(FIXTURES / "group-reader"))
+check("a hook reading the target's groups is accepted", (status, report), (0, report))
+
+with tempfile.TemporaryDirectory() as tmp:
+    reader_v2 = versioned(tmp, "v2", "2.0.0", ["app.conf"], name="group-reader")
+    status, report = check_rollback(str(FIXTURES / "group-reader"), reader_v2)
+    check("the rollback proof also runs on a seeded root", (status, report), (0, report))
+
+from target_base import GROUP, USERS, seed_target_base  # noqa: E402
+
+
+def _entries(text):
+    return {line.split(":")[0]: line.split(":") for line in text.splitlines()}
+
+
+groups, users = _entries(GROUP), _entries(USERS)
+# Fixed GIDs come from base-passwd's group.master; the hook under test in
+# media-manager depends on these two in particular.
+check("video keeps base-passwd's fixed GID", groups["video"][2], "44")
+check("root is uid 0 in group 0", users["root"][2:4], ["0", "0"])
+# render is allocated by systemd-sysusers (debian-udev.conf: `g render -`),
+# so its GID is whatever a real debootstrap measured - never the 105 an
+# older hook used to guess, or the seed could not catch a hook that guesses.
+check("render is a dynamically allocated system GID", int(groups["render"][2]) >= 900, True)
+
+with tempfile.TemporaryDirectory() as tmp:
+    seed_target_base(tmp)
+    for rel, text in (("etc/group", GROUP), ("etc/passwd", USERS)):
+        path = os.path.join(tmp, rel)
+        check(f"{rel} is seeded verbatim", pathlib.Path(path).read_text(), text)
+        check(f"{rel} is world-readable, owner-writable", oct(os.stat(path).st_mode & 0o777), "0o644")
+
 # --- malformed --answers/--hw exit 2, not a raw traceback ------------------ #
 
 with tempfile.TemporaryDirectory() as tmp:
