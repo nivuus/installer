@@ -4,3 +4,30 @@ Description=Classify Windows guest provisioning readiness (not started / install
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/guest-ready-watch.py
+# Sandbox (audit 2026-11-16, N20). guest-ready-watch.py runs as root: virsh
+# domstate/dumpxml and domain.py define (AF_UNIX to libvirtd), `ip neigh`
+# (netlink), winrm_exec.py to the guest (AF_INET) with the admin password
+# under /var/lib/nivuus/guest/secrets, state in /var/lib/nivuus. Once the
+# guest is ready it DELETES the answer ISO, at the path the domain XML names,
+# which lives in the wizard's guest_workdir (default /var/lib/nivuus/guest,
+# but a free-text answer).
+# Left out on purpose: PrivateTmp (a /tmp path handed to libvirtd would not
+# exist on its side), PrivateDevices and ProtectKernelTunables (domain.py
+# resolves the passthrough disk through /dev and /sys, console/hardware.py),
+# ProtectSystem=full (domain definitions), MemoryDenyWriteExecute
+# (pywinrm/cffi), ProtectHome (even read-only: a guest_workdir under /home
+# or /root would make the ISO deletion fail with EROFS, and the ISO carries
+# the product key and two passwords in clear).
+NoNewPrivileges=yes
+ProtectSystem=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
