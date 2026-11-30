@@ -130,7 +130,15 @@ things about it are easy to break:
   guest wrote a current `C:\nivuus\state\PROVISION.failed` (stage and error
   logged) and otherwise follows the 2h timeout, and since 2026-11 it no longer
   stops the timer: it re-checks every 30 min so a late `PROVISION.done` is
-  still followed by the redefinition. On `ready` it
+  still followed by the redefinition. A `PROVISION.failed` is stale once a
+  later `provision.started`, a later stamp of the stage it names, or a later
+  `PROVISION.done` exists (`guest/provision_state.py`, which also parses the
+  one WinRM read of `C:\nivuus\state`). `outdated` (2026-11-30) is terminal:
+  a finished marker of an OLDER version on a domain with no install media
+  means no installation is running, so the watch says so once and stops,
+  never redefining - before, every `nivuus update console` re-armed the
+  timer on the B1 production guest and it reported a three-month-old NVIDIA
+  failure, then would have reported FAILED forever (debt C7). On `ready` it
   redefines the domain **without** either install medium
   (`domain.py define --replace --keyed-varstore`), stopping the timer only
   once that redefinition itself has actually succeeded, so a transient
@@ -225,3 +233,25 @@ things about it are easy to break:
   and restarts only the dead ones. `share-heal.ps1` travels inline over WinRM
   and must fit cmd.exe's 8191-character line (tested). Debt C6 in
   `docs/console-dettes.md`.
+
+* **smartctl lives in the guest, because only the guest can read the console's
+  NVMe (2026-11-30).** The disk is passed through and stays bound to vfio-pci on
+  the host for its whole life, and the MQTT agent's `remote_disks` check runs
+  `smartctl -j -a /dev/sda` over WinRM (through cmd.exe, so the bin directory
+  must be on the guest's MACHINE Path). Measured that day: no smartctl in the
+  guest, and `Get-StorageReliabilityCounter` reports only temperature and wear
+  for this disk, so the native counters are no substitute. `/dev/sda` is right
+  on Windows: it is `\\.\PhysicalDrive0`, which smartctl reaches behind
+  stornvme.sys (smartctl(8), WINDOWS section), and the guest's disk 0 is the
+  970 EVO Plus. smartmontools 7.5 is pinned in `guest/pinned_installers.py`
+  (official GitHub release, signature checked against key
+  `0C9577FD…FF3AEFF5`), so it is a required payload binary and a payload
+  witness. ONE script installs it, `provision/assets/smartmontools.ps1`
+  (`/S /SO x64,smartctl,drivedb,uninst,path /D=<dir>`, from the installer's own
+  `installer.nsi`; idempotent on `smartctl --version` AND the registry Path):
+  stage `38-smartmontools.ps1` runs it offline (never fails provisioning,
+  `PROVISION_VERSION` B4 → B5), and `guest/smartmontools_sync.py` +
+  `nivuus-guest-smartmontools.timer` (armed by `activate`) stage it with the
+  installer on the Console share for a guest provisioned earlier. A confirmed
+  pin is recorded in `/var/lib/nivuus/guest-smartmontools.json`, after which a
+  pass touches nothing; a failed install is retried at the next domain id.

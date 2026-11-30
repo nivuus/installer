@@ -147,7 +147,7 @@ Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' 
                     -Name 'NivuusProvision' -ErrorAction SilentlyContinue
 
 $marker = @(
-    "provision_version=B4",
+    "provision_version=B5",
     "completed=$(Get-Date -Format o)",
     "computer=$env:COMPUTERNAME",
     "agent_session=$sid"
