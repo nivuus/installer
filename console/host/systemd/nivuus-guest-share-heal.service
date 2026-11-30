@@ -1,0 +1,11 @@
+[Unit]
+Description=Bring the Windows guest's virtio-fs shares back after a wake (restart only those that do not answer)
+# Started by nivuus-guest-share-heal.timer. No [Install] section: like
+# nivuus-guest-agent-sync.service, only its trigger is armed.
+
+[Service]
+Type=oneshot
+# Run in place, from the package tree `nivuus update console` replaces.
+ExecStart=/usr/bin/python3 /opt/nivuus-packages/console/guest/share_heal.py
+# A probe is bounded at 2 min and a repair at 5 min by share_heal_guest.py.
+TimeoutStartSec=10min
