@@ -6,7 +6,7 @@
 # (console/hooks/install.py, HOST_MODULES): guest_ready_domain (libvirt and
 # the neighbour table), guest_ready_marker (WinRM reads of the guest),
 # guest_ready_media (the install media) and guest_ready_package (the package
-# tree read at run time). Every name they define is re-exported here.
+# tree read at run time). Every public name they define is re-exported here.
 
 """Classify the Windows guest's provisioning state and log it to the journal.
 
@@ -33,7 +33,8 @@ the same tool console/guest/testdomain.py's _marker_present() already uses
 for the identical reason - and checks its version, never its mere
 presence: a rebuild boots a disk that can still carry the PREVIOUS run's
 marker, so presence alone would declare a console ready before its own
-installation had begun. See marker_says_ready() and read_marker() below.
+installation had begun. See marker_says_ready() and read_marker() in
+guest_ready_marker.py.
 
 Four states, not three, because "not started" and "installation en cours"
 call for opposite operator reactions (go look at the libvirt hooks, versus
