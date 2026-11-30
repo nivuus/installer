@@ -2,8 +2,8 @@
 #
 # test          Run every suite under console/tests/ (Python and shell).
 # test-guest-ps Run guest/update-agent.ps1, guest/share-heal.ps1 and
-#               provision/assets/smartmontools.ps1 against a fake guest
-#               (needs pwsh).
+#               provision/assets/smartmontools.ps1 against a fake guest,
+#               and statically guard native stderr redirections (needs pwsh).
 
 CONSOLE_DIR := $(CURDIR)
 
@@ -84,3 +84,4 @@ test-guest-ps:
 	$(PWSH) -NoProfile -File $(CONSOLE_DIR)/tests/test_update_agent.ps1
 	$(PWSH) -NoProfile -File $(CONSOLE_DIR)/tests/test_share_heal.ps1
 	$(PWSH) -NoProfile -File $(CONSOLE_DIR)/tests/test_smartmontools.ps1
+	$(PWSH) -NoProfile -File $(CONSOLE_DIR)/tests/test_native_stderr.ps1

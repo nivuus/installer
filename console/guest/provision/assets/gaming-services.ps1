@@ -74,6 +74,7 @@ function Write-GamingStatus {
 # Dot-source depuis $GamingDir, comme winget-path.ps1 : les DEUX appelants
 # (l etape 34 et la tache -Run) y trouvent le fichier au meme endroit, parce que
 # l etape 34 le copie avant de dot-sourcer celui-ci.
+. (Join-Path $GamingDir 'native.ps1')
 . (Join-Path $GamingDir 'xbox-stack.ps1')
 
 function Get-AppxVersion {

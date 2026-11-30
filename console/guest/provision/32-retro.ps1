@@ -42,6 +42,7 @@ $RetroPackage = 'inconnue'
 # le contrat qu il offre a l hote sont dans l asset - qui l ecrit dans le
 # fichier produit lui-meme. Meme decoupe que l etape 25, pour la meme raison :
 # une prose qui porte un raisonnement se deplace, elle ne se rabote pas.
+. (Join-Path $PayloadRoot 'provision\assets\native.ps1')
 . (Join-Path $PayloadRoot 'provision\assets\retro-status.ps1')
 . (Join-Path $PayloadRoot 'provision\assets\retro-7zr.ps1')
 
@@ -142,12 +143,10 @@ try {
     if (-not (Test-Path $wheels)) {
         throw "$wheels est absent : la charge utile ne porte pas le paquet retro (fetch_payload.py --retro)"
     }
-    # Under 'Stop', PowerShell 5.1 turns ANY native stderr line into a terminating
-    # error, 2>&1 or not (measured on the guest 2026-11-30: pip's PATH warning
-    # killed the first real run). Native calls get a 'Continue' scoped to their
-    # block; success is judged on $LASTEXITCODE, which still propagates.
-    & { $ErrorActionPreference = 'Continue'; & $python -m pip install --no-warn-script-location --no-index --find-links $wheels --upgrade retro 2>&1 } |
-        ForEach-Object { Write-Host "$_" }
+    # Invoke-Native: under 'Stop', 5.1 turns pip's "not on PATH" stderr warning
+    # into a terminating error after a SUCCESSFUL install (first real run, 2026-11-30).
+    Invoke-Native { & $python -m pip install --no-warn-script-location --no-index --find-links $wheels --upgrade retro } |
+        ForEach-Object { Write-Host $_ }
     if ($LASTEXITCODE -ne 0) { throw "pip install retro a rendu $LASTEXITCODE" }
     $retroExe = Join-Path $PythonRoot 'Scripts\retro.exe'
     if (-not (Test-Path $retroExe)) { throw "pas de $retroExe apres l installation du paquet" }
@@ -155,7 +154,7 @@ try {
     # elle decrirait le paquet PRECEDENT - le mensonge meme que cette cle
     # existe pour empecher. Un echec ne leve pas : argparse rend 2 sur un
     # paquet anterieur a cette sous-commande, et c est le constat cherche.
-    $identite = @(& { $ErrorActionPreference = 'Continue'; & $retroExe identite 2>&1 } | ForEach-Object { "$_" })
+    $identite = @(Invoke-Native { & $retroExe identite })
     if ($LASTEXITCODE -eq 0 -and $identite.Count -gt 0) { $RetroPackage = $identite[0].Trim() }
     Write-Host "paquet retro installe : $RetroPackage"
 
@@ -163,9 +162,7 @@ try {
     # installes sous D:\Emulation. Idempotent (.retro-version par emulateur).
     # Meme redirection, meme raison qu au pip ; et le rapport doit arriver dans le
     # temoin, pas seulement dans la transcription.
-    $installOutput = @(& { $ErrorActionPreference = 'Continue'
-                           & $retroExe install --emulation-root $EmulationRoot 2>&1 } |
-                       ForEach-Object { "$_" })
+    $installOutput = @(Invoke-Native { & $retroExe install --emulation-root $EmulationRoot })
     $installExit = $LASTEXITCODE
     $installOutput | ForEach-Object { Write-Host $_ }
     if ($installExit -eq 0) {

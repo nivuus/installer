@@ -60,9 +60,9 @@ function Install-StorePackage {
     # --disable-interactivity : personne n est devant. --accept-*-agreements :
     # la source msstore exige d avoir affiche ses conditions au moins une fois,
     # et une invite sans lecteur bloquerait la tache jusqu au delai maximal.
-    $out = @(& $Winget install --id $Package.Id --source msstore `
+    $out = @(Invoke-Native { & $Winget install --id $Package.Id --source msstore `
                                --accept-package-agreements --accept-source-agreements `
-                               --disable-interactivity 2>&1 | ForEach-Object { "$_" })
+                               --disable-interactivity })
     $code = $LASTEXITCODE
     $after = Get-AppxVersion $Package.Name
 
