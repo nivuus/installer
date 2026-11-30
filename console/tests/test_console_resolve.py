@@ -127,7 +127,7 @@ answers = validate_answers(qs, REPONSES)
 check("retro prend son defaut", answers["retro"], False)
 
 # --- le mode disque SE DEMANDE, et n a pas de valeur par defaut ---------- #
-# guest_steps.refuse_implicit_wipe() refuse un effacement que personne n a
+# guest_wipe_guard.refuse_implicit_wipe() refuse un effacement que personne n a
 # demande, et son message renvoie l operateur vers
 # '--disk-mode rebuild --target-disk-verified'. Tant que le wizard ne posait
 # ni l une ni l autre question, ce remede n etait atteignable que par une
@@ -137,7 +137,7 @@ check("retro prend son defaut", answers["retro"], False)
 #
 # ET IL N A PAS DE DEFAUT, deliberement. Un defaut n est pas une phrase :
 # 'wipe' par defaut aurait rendu la reponse EXPLICITE au sens de
-# _disk_mode(), donc aurait fait taire le garde pour tout le monde - le
+# requested_disk_mode(), donc aurait fait taire le garde pour tout le monde - le
 # defaut aurait dit a la place de l operateur precisement ce que le garde
 # exige que l operateur dise lui-meme. La question est donc requise.
 check("le mode disque est un choix",
@@ -473,7 +473,7 @@ with tempfile.TemporaryDirectory() as tmp:
               in plat.get("kernel-cmdline", []), True)
     # C EST LA CLEF DE LA TACHE 1 : resolve tourne avant que le disque ne
     # soit lie a vfio-pci - c est le seul moment ou /sys/block le connait
-    # encore. guest_steps.py::_disk_bytes() prefere cette valeur a un
+    # encore. guest_disk.py::disk_bytes() prefere cette valeur a un
     # nouveau passage par sysfs a l activation, quand le disque a deja
     # disparu de /sys/block (mesure sur cet hote, cf. rapport de tache).
     check("ISO live : la taille du NVMe dedie est emise comme un fait",
@@ -526,7 +526,7 @@ with tempfile.TemporaryDirectory() as tmp:
 # Meme disque, meme reponse, mais AUCUN fichier `size` dans le faux sysfs
 # cette fois (live_iso_env() sans l argument `sizes`) : dedicated_nvme_size_
 # bytes() doit rendre None silencieusement plutot que planter ou refuser -
-# c est exactement ce qui laisse guest_steps.py::_disk_bytes() retomber sur
+# c est exactement ce qui laisse guest_disk.py::disk_bytes() retomber sur
 # son propre sysfs plus tard, et refuser PAR SON NOM seulement si CA echoue
 # aussi (verifie cote guest_steps dans test_console_guest_steps.py).
 with tempfile.TemporaryDirectory() as tmp:

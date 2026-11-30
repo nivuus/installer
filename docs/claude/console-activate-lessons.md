@@ -6,7 +6,7 @@
   this one's state:
   1. **The regime domain used to feed a silent, permanent replay loop.**
      Once `guest-ready-watch.py` redefines the domain without install media
-     (see the `activate` bullet in [installer-console-package.md](installer-console-package.md)), `guest_steps.domain_defined()` used
+     (see the `activate` bullet in [installer-console-package.md](installer-console-package.md)), `guest_domain_step.DomainProbe.domain_defined()` used
      to look only for the two install-media ISO paths — absent on a regime
      domain — so it read "not done" and replayed `domain.py define`
      *without* `--keyed-varstore` (that flag is `guest-ready-watch.py`'s own
@@ -97,7 +97,7 @@ exactly how the defect crossed it.
 **A TEST DOUBLE THAT SATISFIES A PRECONDITION PRODUCTION CANNOT SATISFY MAKES
 A SAFETY GUARD GREEN IN TEST AND INERT IN PRODUCTION (2026-09-05).** The worst
 form of the previous entry, and the only one that can cost 363 GB.
-`guest_steps.refuse_implicit_wipe()` exists to stop a `--disk-mode wipe`
+`guest_wipe_guard.refuse_implicit_wipe()` exists to stop a `--disk-mode wipe`
 reached *by omission* from recreating the whole partition table — on this host
 one disk carries both `C:` and the games partition `D:` (Steam library, the
 logged-in session, `shortcuts.vdf`, `D:\Emulation`, and
@@ -152,7 +152,7 @@ the reference host itself.
 — so the only way out was hand-editing the answers file. Both questions now
 exist; `disk_mode` is a **required `choix` with NO default**, deliberately: a
 default is not a statement, and defaulting it to `wipe` would have made the
-answer "explicit" for `_disk_mode()` and silenced the guard for everyone.
+answer "explicit" for `guest_wipe_guard.requested_disk_mode()` and silenced the guard for everyone.
 
 **A HIBERNATED CONSOLE IS `shut off` — `domain_up()` cannot tell it from a
 machine that never booted (2026-08-28).** The whole energy strategy rests on S4
@@ -187,7 +187,7 @@ fact could only ever *open* a wipe, and doubt must keep refusing.
 without the disk, and was proven red with `hw` dropped from the
 `domain_matches_disk()` call. **Not covered: a host where `console` was adopted
 rather than installed** — no resolve ever ran there, so it has neither this
-fact nor the size one, and `plan_steps()` refuses at `_disk_bytes()` before any
+fact nor the size one, and `plan_steps()` refuses at `guest_disk.disk_bytes()` before any
 step (measured on the reference host 2026-10-08: `cannot read the size of
 /dev/nvme1n1`). Replaying `activate` on such a host needs those two facts
 recorded first; the engine has no command to do that yet.

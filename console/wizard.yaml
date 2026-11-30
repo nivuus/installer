@@ -5,7 +5,7 @@
 
 # Le mode disque est POSÉ, jamais deviné, et sans valeur par défaut.
 #
-# guest_steps.refuse_implicit_wipe() refuse un effacement que personne n'a
+# guest_wipe_guard.refuse_implicit_wipe() refuse un effacement que personne n'a
 # demandé, et renvoie vers « --disk-mode rebuild --target-disk-verified ».
 # Tant que ces deux questions n'existaient pas, ce remède n'était atteignable
 # qu'en éditant le fichier de réponses à la main : un garde qui refuse en
@@ -15,7 +15,7 @@
 # raisons différentes — c'est un cas où le réglage sûr est l'absence de
 # réglage, et ça ne se devine pas :
 #
-#   « wipe » par défaut : `guest_steps._disk_mode()` traite TOUTE clé présente
+#   « wipe » par défaut : `guest_wipe_guard.requested_disk_mode()` traite TOUTE clé présente
 #   comme explicitement demandée. Un défaut aurait donc rendu la réponse
 #   « explicite » pour tout le monde et fait taire `refuse_implicit_wipe()`
 #   partout — le défaut aurait dit, à la place de l'opérateur, exactement ce
