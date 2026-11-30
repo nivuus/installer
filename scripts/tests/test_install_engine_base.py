@@ -157,6 +157,28 @@ def enable_fails(unit):
     return fake
 
 
+# A provided key turns SSH password authentication off, whatever the box says.
+def sshd_password_line(user):
+    with tempfile.TemporaryDirectory() as tmp:
+        chroot_base._sshd({"user": user}, tmp, FakeEmit())
+        conf = pathlib.Path(tmp, "etc/ssh/sshd_config.d/10-nivuus.conf").read_text()
+    return [line for line in conf.splitlines() if line.startswith("PasswordAuthentication")]
+
+
+KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample alice@laptop"
+check("a key turns password authentication off even when the box is ticked",
+      sshd_password_line({"username": "alice", "ssh_key": KEY, "password_auth": True}),
+      ["PasswordAuthentication no"])
+check("without a key, the box keeps password authentication on",
+      sshd_password_line({"username": "alice", "password_auth": True}),
+      ["PasswordAuthentication yes"])
+check("without a key, the box can turn it off",
+      sshd_password_line({"username": "alice", "password_auth": False}),
+      ["PasswordAuthentication no"])
+check("a blank key is no key",
+      sshd_password_line({"username": "alice", "ssh_key": "  \n", "password_auth": True}),
+      ["PasswordAuthentication yes"])
+
 for unit in ("ssh", "NetworkManager"):
     chroot_base.chroot_run = enable_fails(unit)
     with tempfile.TemporaryDirectory() as tmp:

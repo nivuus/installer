@@ -31,6 +31,7 @@
   "account.ssh_key": "Clé SSH publique (optionnel)",
   "account.ssh_port": "Port SSH",
   "account.password_auth": "Autoriser l'authentification SSH par mot de passe",
+  "account.password_auth_hint": "Coupée automatiquement si une clé SSH est fournie : la clé devient le seul accès.",
   "wan.title": "4 · Connexion Internet (WAN)",
   "wan.mode": "Mode",
   "wan.mode_dhcp": "DHCP (simple)",

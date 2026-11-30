@@ -198,7 +198,11 @@ def _user(config: dict, target: str, emit) -> None:
 def _sshd(config: dict, target: str, emit) -> None:
     user = config.get("user", {})
     port = int(user.get("ssh_port", 22))
-    password_auth = bool(user.get("password_auth", True))
+    # A provided key turns password authentication off, whatever the wizard
+    # box says: the key is the way in, and a password left enabled next to it
+    # is only something to brute-force. Without a key, the box decides.
+    has_key = bool((user.get("ssh_key") or "").strip())
+    password_auth = bool(user.get("password_auth", True)) and not has_key
     emit.info("base", 68, f"Configuring SSH (port {port})…")
 
     conf = (

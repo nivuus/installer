@@ -178,7 +178,8 @@ function buildConfig() {
       password: val("password") || null,
       ssh_key: val("ssh_key"),
       ssh_port: parseInt(val("ssh_port") || "22", 10),
-      password_auth: checked("password_auth"),
+      // A key turns password authentication off (the engine enforces it too).
+      password_auth: checked("password_auth") && !val("ssh_key"),
     },
     wan: {
       mode: $("#wan_mode").value,

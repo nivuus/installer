@@ -31,6 +31,7 @@
   "account.ssh_key": "Public SSH key (optional)",
   "account.ssh_port": "SSH port",
   "account.password_auth": "Allow SSH password authentication",
+  "account.password_auth_hint": "Turned off automatically when an SSH key is provided: the key becomes the only way in.",
   "wan.title": "4 · Internet connection (WAN)",
   "wan.mode": "Mode",
   "wan.mode_dhcp": "DHCP (simple)",
