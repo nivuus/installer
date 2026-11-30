@@ -32,8 +32,12 @@ Linux Host                    Home Assistant
 ### Étape 1: Installer le CLI
 
 ```bash
-cd /home/mallanic/Projects/Nivuus
-sudo install -m 755 scripts/ha /usr/local/bin/ha
+# The CLI is an entry point plus the modules in scripts/ha.d/, found next to its real file.
+cd /home/mallanic/Projects/Nivuus/packages/installer
+sudo install -d -m 755 /usr/local/lib/nivuus-ha/ha.d
+sudo install -m 644 scripts/ha.d/*.sh /usr/local/lib/nivuus-ha/ha.d/
+sudo install -m 755 scripts/ha /usr/local/lib/nivuus-ha/ha
+sudo ln -sfn /usr/local/lib/nivuus-ha/ha /usr/local/bin/ha
 ```
 
 **Vérification:**

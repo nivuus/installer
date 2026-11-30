@@ -1,0 +1,14 @@
+[
+  {
+    "url_path": "dashboard-server",
+    "title": "Server",
+    "mode": "storage",
+    "show_in_sidebar": true,
+    "require_admin": true
+  },
+  {
+    "url_path": "map",
+    "title": null,
+    "show_in_sidebar": false
+  }
+]

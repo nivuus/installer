@@ -1,0 +1,8 @@
+{
+  "entity_id": "light.living_room",
+  "state": "on",
+  "attributes": {
+    "brightness": 200,
+    "friendly_name": "Living room"
+  }
+}

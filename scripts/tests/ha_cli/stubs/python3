@@ -1,0 +1,18 @@
+#!/bin/bash
+# Stub python3 standing in for ws_call's embedded WebSocket client. Logs what
+# ws_call handed over (URL, token, message type and data) and a digest of the
+# Python program on stdin, so a damaged heredoc changes the transcript. Then
+# prints the canned result for WS_TYPE from fixtures/ws/<type with / as _>,
+# or "null" when there is none. STUB_WS_FAIL="<type> ..." makes those types
+# fail the way the real client does: a message on stderr, exit 1.
+program_sha=$(sha256sum | cut -c1-16)
+printf 'ws url=%s token=%s type=%s data=%s program=%s\n' \
+    "$WS_URL" "$WS_TOKEN" "$WS_TYPE" "$WS_DATA" "$program_sha" >> "$STUB_LOG"
+for t in ${STUB_WS_FAIL:-}; do
+    if [[ $t == "$WS_TYPE" ]]; then
+        echo "Error: stubbed failure for $WS_TYPE" >&2
+        exit 1
+    fi
+done
+fixture="$STUB_FIXTURES/ws/${WS_TYPE//\//_}"
+if [[ -f $fixture ]]; then cat "$fixture"; else echo null; fi

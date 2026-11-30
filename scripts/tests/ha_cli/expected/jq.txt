@@ -1,0 +1,2377 @@
+=== no-args: ''
+--- exit 0
+--- stdout
+^[[0;32mHome Assistant CLI^[[0m
+
+^[[1;33mUsage:^[[0m ha <command> [args...]
+
+^[[1;33mCommands:^[[0m
+  states [entity_id]              List all states or get specific entity state
+  set <entity_id> <state> [attr]  Set entity state (with optional attributes JSON)
+  call <entity_id> <action> [data]  Call a service on an entity (shortcut)
+  service <domain> <service> [data]  Call a Home Assistant service
+  history <entity_id> [duration]  Get entity state history (default: 24h)
+  log                             View Home Assistant error log
+  config                          Get Home Assistant configuration
+  events <type> [data]            Fire an event
+  template <template>             Render a template
+  raw <endpoint> [method] [data]  Make a raw API call
+
+^[[1;33mAutomations:^[[0m
+  automation list                        List all automations (with categories)
+  automation get <entity_id>             Get automation configuration
+  automation enable <entity_id>          Enable an automation
+  automation disable <entity_id>         Disable an automation
+  automation trigger <entity_id>         Trigger an automation
+  automation edit <entity_id> <file|->   Update from file or stdin
+  automation rename <entity_id> <name>   Rename an automation
+  automation category <entity_id> [name] Get or set category
+  automation icon <entity_id> [icon]    Get or set icon (mdi:...)
+  automation create <file|->             Create a new automation
+  automation delete <entity_id> [-y]     Delete an automation
+  automation trace <entity_id>           View execution traces
+  automation reload                      Reload YAML automations
+
+^[[1;33mScripts:^[[0m
+  script list                        List all scripts
+  script get <entity_id>             Get script configuration
+  script trigger <entity_id>         Trigger/run a script
+  script edit <entity_id> <file|->   Update from file or stdin
+  script create <script_id> <file|-> Create a new script
+  script delete <entity_id> [-y]     Delete a script
+  script trace <entity_id>           View execution traces
+  script reload                      Reload YAML scripts
+
+^[[1;33mScenes:^[[0m
+  scene list                         List all scenes
+  scene get <entity_id>              Get scene configuration
+  scene activate <entity_id>         Activate a scene
+  scene edit <entity_id> <file|->    Update from file or stdin
+  scene create <file|->              Create a new scene
+  scene delete <entity_id> [-y]      Delete a scene
+  scene reload                       Reload YAML scenes
+
+^[[1;33mBlueprints:^[[0m
+  blueprint list [domain]            List blueprints (default: automation)
+  blueprint get <path> [domain]      Get blueprint details
+  blueprint import <url> [domain]    Import blueprint from URL
+  blueprint delete <path> [domain] [-y]  Delete a blueprint
+
+^[[1;33mDashboard (Lovelace):^[[0m
+  dashboard list                  List all dashboards
+  dashboard get [url_path]        Get dashboard config (default if omitted)
+  dashboard set <url_path> <file|->  Update dashboard from file or stdin
+  dashboard delete <url_path> [-y]   Delete a dashboard
+
+^[[1;33mExamples:^[[0m
+  ha states
+  ha states light.living_room
+  ha set sensor.test 42 '{"unit_of_measurement": "°C"}'
+  ha call light.living_room turn_on '{"brightness": 255}'
+  ha call switch.fan toggle
+  ha service light turn_on '{"entity_id": "light.living_room"}'
+  ha history sensor.temperature 2h
+  ha log
+  ha config
+  ha events test_event '{"message": "Hello"}'
+  ha template '{{ states("sensor.temperature") }}'
+  ha raw /api/discovery_info
+
+^[[1;33mConfiguration:^[[0m
+  Config file: /nonexistent/home/.config/nivuus/ha.conf
+  HA URL: http://ha.test:8123
+  Token: configured ✓
+
+^[[1;33mCommon service examples:^[[0m
+  # Lights
+  ha service light turn_on '{"entity_id": "light.all"}'
+  ha service light turn_off '{"entity_id": "light.bedroom"}'
+  ha service light turn_on '{"entity_id": "light.desk", "brightness_pct": 50}'
+  ha service light turn_on '{"entity_id": "light.rgb", "rgb_color": [255, 0, 0]}'
+
+  # Switches
+  ha service switch turn_on '{"entity_id": "switch.coffee_maker"}'
+  ha service switch toggle '{"entity_id": "switch.fan"}'
+
+  # Media Players
+  ha service media_player media_play '{"entity_id": "media_player.living_room"}'
+  ha service media_player media_pause '{"entity_id": "media_player.bedroom"}'
+  ha service media_player volume_set '{"entity_id": "media_player.kitchen", "volume_level": 0.5}'
+
+  # Climate
+  ha service climate set_temperature '{"entity_id": "climate.bedroom", "temperature": 22}'
+  ha service climate set_hvac_mode '{"entity_id": "climate.living_room", "hvac_mode": "heat"}'
+
+  # Automations
+  ha service automation trigger '{"entity_id": "automation.morning_routine"}'
+  ha service automation turn_off '{"entity_id": "automation.night_mode"}'
+
+  # Scripts
+  ha service script turn_on '{"entity_id": "script.movie_time"}'
+
+  # Notifications
+  ha service notify mobile_app_name '{"message": "Hello from CLI!"}'
+  ha service persistent_notification create '{"message": "Task completed", "title": "Info"}'
+--- stderr
+--- requests
+
+=== help: help
+--- exit 0
+--- stdout
+^[[0;32mHome Assistant CLI^[[0m
+
+^[[1;33mUsage:^[[0m ha <command> [args...]
+
+^[[1;33mCommands:^[[0m
+  states [entity_id]              List all states or get specific entity state
+  set <entity_id> <state> [attr]  Set entity state (with optional attributes JSON)
+  call <entity_id> <action> [data]  Call a service on an entity (shortcut)
+  service <domain> <service> [data]  Call a Home Assistant service
+  history <entity_id> [duration]  Get entity state history (default: 24h)
+  log                             View Home Assistant error log
+  config                          Get Home Assistant configuration
+  events <type> [data]            Fire an event
+  template <template>             Render a template
+  raw <endpoint> [method] [data]  Make a raw API call
+
+^[[1;33mAutomations:^[[0m
+  automation list                        List all automations (with categories)
+  automation get <entity_id>             Get automation configuration
+  automation enable <entity_id>          Enable an automation
+  automation disable <entity_id>         Disable an automation
+  automation trigger <entity_id>         Trigger an automation
+  automation edit <entity_id> <file|->   Update from file or stdin
+  automation rename <entity_id> <name>   Rename an automation
+  automation category <entity_id> [name] Get or set category
+  automation icon <entity_id> [icon]    Get or set icon (mdi:...)
+  automation create <file|->             Create a new automation
+  automation delete <entity_id> [-y]     Delete an automation
+  automation trace <entity_id>           View execution traces
+  automation reload                      Reload YAML automations
+
+^[[1;33mScripts:^[[0m
+  script list                        List all scripts
+  script get <entity_id>             Get script configuration
+  script trigger <entity_id>         Trigger/run a script
+  script edit <entity_id> <file|->   Update from file or stdin
+  script create <script_id> <file|-> Create a new script
+  script delete <entity_id> [-y]     Delete a script
+  script trace <entity_id>           View execution traces
+  script reload                      Reload YAML scripts
+
+^[[1;33mScenes:^[[0m
+  scene list                         List all scenes
+  scene get <entity_id>              Get scene configuration
+  scene activate <entity_id>         Activate a scene
+  scene edit <entity_id> <file|->    Update from file or stdin
+  scene create <file|->              Create a new scene
+  scene delete <entity_id> [-y]      Delete a scene
+  scene reload                       Reload YAML scenes
+
+^[[1;33mBlueprints:^[[0m
+  blueprint list [domain]            List blueprints (default: automation)
+  blueprint get <path> [domain]      Get blueprint details
+  blueprint import <url> [domain]    Import blueprint from URL
+  blueprint delete <path> [domain] [-y]  Delete a blueprint
+
+^[[1;33mDashboard (Lovelace):^[[0m
+  dashboard list                  List all dashboards
+  dashboard get [url_path]        Get dashboard config (default if omitted)
+  dashboard set <url_path> <file|->  Update dashboard from file or stdin
+  dashboard delete <url_path> [-y]   Delete a dashboard
+
+^[[1;33mExamples:^[[0m
+  ha states
+  ha states light.living_room
+  ha set sensor.test 42 '{"unit_of_measurement": "°C"}'
+  ha call light.living_room turn_on '{"brightness": 255}'
+  ha call switch.fan toggle
+  ha service light turn_on '{"entity_id": "light.living_room"}'
+  ha history sensor.temperature 2h
+  ha log
+  ha config
+  ha events test_event '{"message": "Hello"}'
+  ha template '{{ states("sensor.temperature") }}'
+  ha raw /api/discovery_info
+
+^[[1;33mConfiguration:^[[0m
+  Config file: /nonexistent/home/.config/nivuus/ha.conf
+  HA URL: http://ha.test:8123
+  Token: configured ✓
+
+^[[1;33mCommon service examples:^[[0m
+  # Lights
+  ha service light turn_on '{"entity_id": "light.all"}'
+  ha service light turn_off '{"entity_id": "light.bedroom"}'
+  ha service light turn_on '{"entity_id": "light.desk", "brightness_pct": 50}'
+  ha service light turn_on '{"entity_id": "light.rgb", "rgb_color": [255, 0, 0]}'
+
+  # Switches
+  ha service switch turn_on '{"entity_id": "switch.coffee_maker"}'
+  ha service switch toggle '{"entity_id": "switch.fan"}'
+
+  # Media Players
+  ha service media_player media_play '{"entity_id": "media_player.living_room"}'
+  ha service media_player media_pause '{"entity_id": "media_player.bedroom"}'
+  ha service media_player volume_set '{"entity_id": "media_player.kitchen", "volume_level": 0.5}'
+
+  # Climate
+  ha service climate set_temperature '{"entity_id": "climate.bedroom", "temperature": 22}'
+  ha service climate set_hvac_mode '{"entity_id": "climate.living_room", "hvac_mode": "heat"}'
+
+  # Automations
+  ha service automation trigger '{"entity_id": "automation.morning_routine"}'
+  ha service automation turn_off '{"entity_id": "automation.night_mode"}'
+
+  # Scripts
+  ha service script turn_on '{"entity_id": "script.movie_time"}'
+
+  # Notifications
+  ha service notify mobile_app_name '{"message": "Hello from CLI!"}'
+  ha service persistent_notification create '{"message": "Task completed", "title": "Info"}'
+--- stderr
+--- requests
+
+=== help-long: --help
+--- exit 0
+--- stdout
+^[[0;32mHome Assistant CLI^[[0m
+
+^[[1;33mUsage:^[[0m ha <command> [args...]
+
+^[[1;33mCommands:^[[0m
+  states [entity_id]              List all states or get specific entity state
+  set <entity_id> <state> [attr]  Set entity state (with optional attributes JSON)
+  call <entity_id> <action> [data]  Call a service on an entity (shortcut)
+  service <domain> <service> [data]  Call a Home Assistant service
+  history <entity_id> [duration]  Get entity state history (default: 24h)
+  log                             View Home Assistant error log
+  config                          Get Home Assistant configuration
+  events <type> [data]            Fire an event
+  template <template>             Render a template
+  raw <endpoint> [method] [data]  Make a raw API call
+
+^[[1;33mAutomations:^[[0m
+  automation list                        List all automations (with categories)
+  automation get <entity_id>             Get automation configuration
+  automation enable <entity_id>          Enable an automation
+  automation disable <entity_id>         Disable an automation
+  automation trigger <entity_id>         Trigger an automation
+  automation edit <entity_id> <file|->   Update from file or stdin
+  automation rename <entity_id> <name>   Rename an automation
+  automation category <entity_id> [name] Get or set category
+  automation icon <entity_id> [icon]    Get or set icon (mdi:...)
+  automation create <file|->             Create a new automation
+  automation delete <entity_id> [-y]     Delete an automation
+  automation trace <entity_id>           View execution traces
+  automation reload                      Reload YAML automations
+
+^[[1;33mScripts:^[[0m
+  script list                        List all scripts
+  script get <entity_id>             Get script configuration
+  script trigger <entity_id>         Trigger/run a script
+  script edit <entity_id> <file|->   Update from file or stdin
+  script create <script_id> <file|-> Create a new script
+  script delete <entity_id> [-y]     Delete a script
+  script trace <entity_id>           View execution traces
+  script reload                      Reload YAML scripts
+
+^[[1;33mScenes:^[[0m
+  scene list                         List all scenes
+  scene get <entity_id>              Get scene configuration
+  scene activate <entity_id>         Activate a scene
+  scene edit <entity_id> <file|->    Update from file or stdin
+  scene create <file|->              Create a new scene
+  scene delete <entity_id> [-y]      Delete a scene
+  scene reload                       Reload YAML scenes
+
+^[[1;33mBlueprints:^[[0m
+  blueprint list [domain]            List blueprints (default: automation)
+  blueprint get <path> [domain]      Get blueprint details
+  blueprint import <url> [domain]    Import blueprint from URL
+  blueprint delete <path> [domain] [-y]  Delete a blueprint
+
+^[[1;33mDashboard (Lovelace):^[[0m
+  dashboard list                  List all dashboards
+  dashboard get [url_path]        Get dashboard config (default if omitted)
+  dashboard set <url_path> <file|->  Update dashboard from file or stdin
+  dashboard delete <url_path> [-y]   Delete a dashboard
+
+^[[1;33mExamples:^[[0m
+  ha states
+  ha states light.living_room
+  ha set sensor.test 42 '{"unit_of_measurement": "°C"}'
+  ha call light.living_room turn_on '{"brightness": 255}'
+  ha call switch.fan toggle
+  ha service light turn_on '{"entity_id": "light.living_room"}'
+  ha history sensor.temperature 2h
+  ha log
+  ha config
+  ha events test_event '{"message": "Hello"}'
+  ha template '{{ states("sensor.temperature") }}'
+  ha raw /api/discovery_info
+
+^[[1;33mConfiguration:^[[0m
+  Config file: /nonexistent/home/.config/nivuus/ha.conf
+  HA URL: http://ha.test:8123
+  Token: configured ✓
+
+^[[1;33mCommon service examples:^[[0m
+  # Lights
+  ha service light turn_on '{"entity_id": "light.all"}'
+  ha service light turn_off '{"entity_id": "light.bedroom"}'
+  ha service light turn_on '{"entity_id": "light.desk", "brightness_pct": 50}'
+  ha service light turn_on '{"entity_id": "light.rgb", "rgb_color": [255, 0, 0]}'
+
+  # Switches
+  ha service switch turn_on '{"entity_id": "switch.coffee_maker"}'
+  ha service switch toggle '{"entity_id": "switch.fan"}'
+
+  # Media Players
+  ha service media_player media_play '{"entity_id": "media_player.living_room"}'
+  ha service media_player media_pause '{"entity_id": "media_player.bedroom"}'
+  ha service media_player volume_set '{"entity_id": "media_player.kitchen", "volume_level": 0.5}'
+
+  # Climate
+  ha service climate set_temperature '{"entity_id": "climate.bedroom", "temperature": 22}'
+  ha service climate set_hvac_mode '{"entity_id": "climate.living_room", "hvac_mode": "heat"}'
+
+  # Automations
+  ha service automation trigger '{"entity_id": "automation.morning_routine"}'
+  ha service automation turn_off '{"entity_id": "automation.night_mode"}'
+
+  # Scripts
+  ha service script turn_on '{"entity_id": "script.movie_time"}'
+
+  # Notifications
+  ha service notify mobile_app_name '{"message": "Hello from CLI!"}'
+  ha service persistent_notification create '{"message": "Task completed", "title": "Info"}'
+--- stderr
+--- requests
+
+=== help-short: -h
+--- exit 0
+--- stdout
+^[[0;32mHome Assistant CLI^[[0m
+
+^[[1;33mUsage:^[[0m ha <command> [args...]
+
+^[[1;33mCommands:^[[0m
+  states [entity_id]              List all states or get specific entity state
+  set <entity_id> <state> [attr]  Set entity state (with optional attributes JSON)
+  call <entity_id> <action> [data]  Call a service on an entity (shortcut)
+  service <domain> <service> [data]  Call a Home Assistant service
+  history <entity_id> [duration]  Get entity state history (default: 24h)
+  log                             View Home Assistant error log
+  config                          Get Home Assistant configuration
+  events <type> [data]            Fire an event
+  template <template>             Render a template
+  raw <endpoint> [method] [data]  Make a raw API call
+
+^[[1;33mAutomations:^[[0m
+  automation list                        List all automations (with categories)
+  automation get <entity_id>             Get automation configuration
+  automation enable <entity_id>          Enable an automation
+  automation disable <entity_id>         Disable an automation
+  automation trigger <entity_id>         Trigger an automation
+  automation edit <entity_id> <file|->   Update from file or stdin
+  automation rename <entity_id> <name>   Rename an automation
+  automation category <entity_id> [name] Get or set category
+  automation icon <entity_id> [icon]    Get or set icon (mdi:...)
+  automation create <file|->             Create a new automation
+  automation delete <entity_id> [-y]     Delete an automation
+  automation trace <entity_id>           View execution traces
+  automation reload                      Reload YAML automations
+
+^[[1;33mScripts:^[[0m
+  script list                        List all scripts
+  script get <entity_id>             Get script configuration
+  script trigger <entity_id>         Trigger/run a script
+  script edit <entity_id> <file|->   Update from file or stdin
+  script create <script_id> <file|-> Create a new script
+  script delete <entity_id> [-y]     Delete a script
+  script trace <entity_id>           View execution traces
+  script reload                      Reload YAML scripts
+
+^[[1;33mScenes:^[[0m
+  scene list                         List all scenes
+  scene get <entity_id>              Get scene configuration
+  scene activate <entity_id>         Activate a scene
+  scene edit <entity_id> <file|->    Update from file or stdin
+  scene create <file|->              Create a new scene
+  scene delete <entity_id> [-y]      Delete a scene
+  scene reload                       Reload YAML scenes
+
+^[[1;33mBlueprints:^[[0m
+  blueprint list [domain]            List blueprints (default: automation)
+  blueprint get <path> [domain]      Get blueprint details
+  blueprint import <url> [domain]    Import blueprint from URL
+  blueprint delete <path> [domain] [-y]  Delete a blueprint
+
+^[[1;33mDashboard (Lovelace):^[[0m
+  dashboard list                  List all dashboards
+  dashboard get [url_path]        Get dashboard config (default if omitted)
+  dashboard set <url_path> <file|->  Update dashboard from file or stdin
+  dashboard delete <url_path> [-y]   Delete a dashboard
+
+^[[1;33mExamples:^[[0m
+  ha states
+  ha states light.living_room
+  ha set sensor.test 42 '{"unit_of_measurement": "°C"}'
+  ha call light.living_room turn_on '{"brightness": 255}'
+  ha call switch.fan toggle
+  ha service light turn_on '{"entity_id": "light.living_room"}'
+  ha history sensor.temperature 2h
+  ha log
+  ha config
+  ha events test_event '{"message": "Hello"}'
+  ha template '{{ states("sensor.temperature") }}'
+  ha raw /api/discovery_info
+
+^[[1;33mConfiguration:^[[0m
+  Config file: /nonexistent/home/.config/nivuus/ha.conf
+  HA URL: http://ha.test:8123
+  Token: configured ✓
+
+^[[1;33mCommon service examples:^[[0m
+  # Lights
+  ha service light turn_on '{"entity_id": "light.all"}'
+  ha service light turn_off '{"entity_id": "light.bedroom"}'
+  ha service light turn_on '{"entity_id": "light.desk", "brightness_pct": 50}'
+  ha service light turn_on '{"entity_id": "light.rgb", "rgb_color": [255, 0, 0]}'
+
+  # Switches
+  ha service switch turn_on '{"entity_id": "switch.coffee_maker"}'
+  ha service switch toggle '{"entity_id": "switch.fan"}'
+
+  # Media Players
+  ha service media_player media_play '{"entity_id": "media_player.living_room"}'
+  ha service media_player media_pause '{"entity_id": "media_player.bedroom"}'
+  ha service media_player volume_set '{"entity_id": "media_player.kitchen", "volume_level": 0.5}'
+
+  # Climate
+  ha service climate set_temperature '{"entity_id": "climate.bedroom", "temperature": 22}'
+  ha service climate set_hvac_mode '{"entity_id": "climate.living_room", "hvac_mode": "heat"}'
+
+  # Automations
+  ha service automation trigger '{"entity_id": "automation.morning_routine"}'
+  ha service automation turn_off '{"entity_id": "automation.night_mode"}'
+
+  # Scripts
+  ha service script turn_on '{"entity_id": "script.movie_time"}'
+
+  # Notifications
+  ha service notify mobile_app_name '{"message": "Hello from CLI!"}'
+  ha service persistent_notification create '{"message": "Task completed", "title": "Info"}'
+--- stderr
+--- requests
+
+=== unknown: frobnicate
+--- exit 1
+--- stdout
+
+^[[0;32mHome Assistant CLI^[[0m
+
+^[[1;33mUsage:^[[0m ha <command> [args...]
+
+^[[1;33mCommands:^[[0m
+  states [entity_id]              List all states or get specific entity state
+  set <entity_id> <state> [attr]  Set entity state (with optional attributes JSON)
+  call <entity_id> <action> [data]  Call a service on an entity (shortcut)
+  service <domain> <service> [data]  Call a Home Assistant service
+  history <entity_id> [duration]  Get entity state history (default: 24h)
+  log                             View Home Assistant error log
+  config                          Get Home Assistant configuration
+  events <type> [data]            Fire an event
+  template <template>             Render a template
+  raw <endpoint> [method] [data]  Make a raw API call
+
+^[[1;33mAutomations:^[[0m
+  automation list                        List all automations (with categories)
+  automation get <entity_id>             Get automation configuration
+  automation enable <entity_id>          Enable an automation
+  automation disable <entity_id>         Disable an automation
+  automation trigger <entity_id>         Trigger an automation
+  automation edit <entity_id> <file|->   Update from file or stdin
+  automation rename <entity_id> <name>   Rename an automation
+  automation category <entity_id> [name] Get or set category
+  automation icon <entity_id> [icon]    Get or set icon (mdi:...)
+  automation create <file|->             Create a new automation
+  automation delete <entity_id> [-y]     Delete an automation
+  automation trace <entity_id>           View execution traces
+  automation reload                      Reload YAML automations
+
+^[[1;33mScripts:^[[0m
+  script list                        List all scripts
+  script get <entity_id>             Get script configuration
+  script trigger <entity_id>         Trigger/run a script
+  script edit <entity_id> <file|->   Update from file or stdin
+  script create <script_id> <file|-> Create a new script
+  script delete <entity_id> [-y]     Delete a script
+  script trace <entity_id>           View execution traces
+  script reload                      Reload YAML scripts
+
+^[[1;33mScenes:^[[0m
+  scene list                         List all scenes
+  scene get <entity_id>              Get scene configuration
+  scene activate <entity_id>         Activate a scene
+  scene edit <entity_id> <file|->    Update from file or stdin
+  scene create <file|->              Create a new scene
+  scene delete <entity_id> [-y]      Delete a scene
+  scene reload                       Reload YAML scenes
+
+^[[1;33mBlueprints:^[[0m
+  blueprint list [domain]            List blueprints (default: automation)
+  blueprint get <path> [domain]      Get blueprint details
+  blueprint import <url> [domain]    Import blueprint from URL
+  blueprint delete <path> [domain] [-y]  Delete a blueprint
+
+^[[1;33mDashboard (Lovelace):^[[0m
+  dashboard list                  List all dashboards
+  dashboard get [url_path]        Get dashboard config (default if omitted)
+  dashboard set <url_path> <file|->  Update dashboard from file or stdin
+  dashboard delete <url_path> [-y]   Delete a dashboard
+
+^[[1;33mExamples:^[[0m
+  ha states
+  ha states light.living_room
+  ha set sensor.test 42 '{"unit_of_measurement": "°C"}'
+  ha call light.living_room turn_on '{"brightness": 255}'
+  ha call switch.fan toggle
+  ha service light turn_on '{"entity_id": "light.living_room"}'
+  ha history sensor.temperature 2h
+  ha log
+  ha config
+  ha events test_event '{"message": "Hello"}'
+  ha template '{{ states("sensor.temperature") }}'
+  ha raw /api/discovery_info
+
+^[[1;33mConfiguration:^[[0m
+  Config file: /nonexistent/home/.config/nivuus/ha.conf
+  HA URL: http://ha.test:8123
+  Token: configured ✓
+
+^[[1;33mCommon service examples:^[[0m
+  # Lights
+  ha service light turn_on '{"entity_id": "light.all"}'
+  ha service light turn_off '{"entity_id": "light.bedroom"}'
+  ha service light turn_on '{"entity_id": "light.desk", "brightness_pct": 50}'
+  ha service light turn_on '{"entity_id": "light.rgb", "rgb_color": [255, 0, 0]}'
+
+  # Switches
+  ha service switch turn_on '{"entity_id": "switch.coffee_maker"}'
+  ha service switch toggle '{"entity_id": "switch.fan"}'
+
+  # Media Players
+  ha service media_player media_play '{"entity_id": "media_player.living_room"}'
+  ha service media_player media_pause '{"entity_id": "media_player.bedroom"}'
+  ha service media_player volume_set '{"entity_id": "media_player.kitchen", "volume_level": 0.5}'
+
+  # Climate
+  ha service climate set_temperature '{"entity_id": "climate.bedroom", "temperature": 22}'
+  ha service climate set_hvac_mode '{"entity_id": "climate.living_room", "hvac_mode": "heat"}'
+
+  # Automations
+  ha service automation trigger '{"entity_id": "automation.morning_routine"}'
+  ha service automation turn_off '{"entity_id": "automation.night_mode"}'
+
+  # Scripts
+  ha service script turn_on '{"entity_id": "script.movie_time"}'
+
+  # Notifications
+  ha service notify mobile_app_name '{"message": "Hello from CLI!"}'
+  ha service persistent_notification create '{"message": "Task completed", "title": "Info"}'
+--- stderr
+^[[0;31mError: Unknown command 'frobnicate'^[[0m
+--- requests
+
+=== states-all: states
+--- exit 0
+--- stdout
+[
+  {
+    "entity_id": "automation.kitchen_lights",
+    "state": "on",
+    "attributes": {
+      "id": "1700000000001",
+      "friendly_name": "Kitchen lights",
+      "last_triggered": "2023-11-14T21:00:05.123456+00:00"
+    }
+  },
+  {
+    "entity_id": "automation.yaml_only",
+    "state": "off",
+    "attributes": {
+      "friendly_name": "YAML only",
+      "last_triggered": null
+    }
+  },
+  {
+    "entity_id": "automation.integration_managed",
+    "state": "on",
+    "attributes": {
+      "id": "managed_cfg",
+      "friendly_name": "Integration managed"
+    }
+  },
+  {
+    "entity_id": "script.movie_time",
+    "state": "off",
+    "attributes": {
+      "friendly_name": "Movie time",
+      "last_triggered": "2023-11-13T19:30:00+00:00"
+    }
+  },
+  {
+    "entity_id": "script.running_one",
+    "state": "on",
+    "attributes": {
+      "friendly_name": "Running one"
+    }
+  },
+  {
+    "entity_id": "scene.evening",
+    "state": "scening",
+    "attributes": {
+      "id": "1600000000002",
+      "friendly_name": "Évening — 夜"
+    }
+  },
+  {
+    "entity_id": "scene.yaml_scene",
+    "state": "scening",
+    "attributes": {
+      "friendly_name": "YAML scene"
+    }
+  },
+  {
+    "entity_id": "light.living_room",
+    "state": "on",
+    "attributes": {
+      "brightness": 200,
+      "friendly_name": "Living room"
+    }
+  }
+]
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+
+=== states-one: states light.living_room
+--- exit 0
+--- stdout
+{
+  "entity_id": "light.living_room",
+  "state": "on",
+  "attributes": {
+    "brightness": 200,
+    "friendly_name": "Living room"
+  }
+}
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/light.living_room
+
+=== states-missing: states light.nowhere
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: HTTP 404 from /api/states/light.nowhere^[[0m
+{
+  "message": "Entity not found."
+}
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/light.nowhere
+
+=== set-usage: set
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID and state required^[[0m
+Usage: ha set <entity_id> <state> [attributes_json]
+
+Examples:
+  ha set sensor.temperature 22.5
+  ha set sensor.temperature 22.5 '{"unit_of_measurement": "°C"}'
+  ha set switch.my_switch on
+--- requests
+
+=== set: set sensor.test 42 $'{"unit_of_measurement": "\302\260C"}'
+--- exit 0
+--- stdout
+{
+  "result": "ok"
+}
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "state": "42",\n  "attributes": {\n    "unit_of_measurement": "\302\260C"\n  }\n}' http://ha.test:8123/api/states/sensor.test
+
+=== set-no-attrs: set sensor.test $'texte accentu\303\251'
+--- exit 0
+--- stdout
+{
+  "result": "ok"
+}
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "state": "texte accentu\303\251",\n  "attributes": {}\n}' http://ha.test:8123/api/states/sensor.test
+
+=== call-usage: call light.living_room
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID and action required^[[0m
+Usage: ha call <entity_id> <action> [extra_data_json]
+
+Examples:
+  ha call light.living_room turn_on
+  ha call light.living_room turn_on '{"brightness": 255}'
+  ha call switch.fan toggle
+  ha call automation.morning trigger
+--- requests
+
+=== call: call light.living_room turn_on
+--- exit 0
+--- stdout
+{
+  "result": "ok"
+}
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"light.living_room\"\} http://ha.test:8123/api/services/light/turn_on
+
+=== call-extra: call light.living_room turn_on \{\"brightness\":\ 255\}
+--- exit 0
+--- stdout
+{
+  "result": "ok"
+}
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "brightness": 255,\n  "entity_id": "light.living_room"\n}' http://ha.test:8123/api/services/light/turn_on
+
+=== service-usage: service light
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Invalid service command^[[0m
+Usage: ha service <domain> <service> [data]
+
+Examples:
+  ha service light turn_on '{"entity_id": "light.living_room"}'
+  ha service switch toggle '{"entity_id": "switch.bedroom"}'
+  ha service automation trigger '{"entity_id": "automation.morning_routine"}'
+--- requests
+
+=== service: service light turn_on \{\"entity_id\":\ \"light.living_room\"\}
+--- exit 0
+--- stdout
+{
+  "result": "ok"
+}
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"light.living_room\"\} http://ha.test:8123/api/services/light/turn_on
+
+=== service-500: service light explode
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: HTTP 500 from /api/services/light/explode^[[0m
+{
+  "message": "Service failed"
+}
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\} http://ha.test:8123/api/services/light/explode
+
+=== history-usage: history
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha history <entity_id> [duration]
+
+Duration format: Nh (hours), Nd (days), Nm (minutes)
+Default: 24h
+
+Examples:
+  ha history sensor.temperature
+  ha history sensor.temperature 2h
+  ha history sensor.temperature 7d
+--- requests
+
+=== history: history light.living_room
+--- exit 0
+--- stdout
+[
+  [
+    {
+      "entity_id": "light.living_room",
+      "state": "on",
+      "last_changed": "2023-11-14T20:00:00+00:00"
+    }
+  ]
+]
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/history/period/2023-11-13T22:13:20\?filter_entity_id=light.living_room\&minimal_response
+
+=== history-days: history light.living_room 7d
+--- exit 0
+--- stdout
+[
+  [
+    {
+      "entity_id": "light.living_room",
+      "state": "on",
+      "last_changed": "2023-11-14T20:00:00+00:00"
+    }
+  ]
+]
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/history/period/2023-11-07T22:13:20\?filter_entity_id=light.living_room\&minimal_response
+
+=== history-minutes: history light.living_room 30m
+--- exit 0
+--- stdout
+[
+  [
+    {
+      "entity_id": "light.living_room",
+      "state": "on",
+      "last_changed": "2023-11-14T20:00:00+00:00"
+    }
+  ]
+]
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/history/period/2023-11-14T21:43:20\?filter_entity_id=light.living_room\&minimal_response
+
+=== history-bad: history light.living_room 2w
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Invalid duration '2w'. Use Nh, Nd, or Nm (e.g., 2h, 7d, 30m)^[[0m
+--- requests
+
+=== log: log
+--- exit 0
+--- stdout
+2023-11-14 21:00:00 ERROR (MainThread) [test] something failed
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/error_log
+
+=== config: config
+--- exit 0
+--- stdout
+{
+  "location_name": "Test home",
+  "version": "2026.11.0",
+  "unit_system": {
+    "temperature": "°C"
+  }
+}
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config
+
+=== events-usage: events
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Event type required^[[0m
+Usage: ha events <event_type> [data]
+
+Examples:
+  ha events test_event
+  ha events custom_event '{"message": "Hello"}'
+--- requests
+
+=== events: events test_event \{\"message\":\ \"Hello\"\}
+--- exit 0
+--- stdout
+{
+  "result": "ok"
+}
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"message\":\ \"Hello\"\} http://ha.test:8123/api/events/test_event
+
+=== template-usage: template
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Template required^[[0m
+Usage: ha template <template_string>
+
+Examples:
+  ha template '{{ states("sensor.temperature") }}'
+  ha template '{{ state_attr("light.living_room", "brightness") }}'
+--- requests
+
+=== template: template $'{{ states("sensor.temperature") }} "q" \\ \303\274'
+--- exit 0
+--- stdout
+21.5
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "template": "{{ states(\\"sensor.temperature\\") }} \\"q\\" \\\\ \303\274"\n}' http://ha.test:8123/api/template
+
+=== raw-usage: raw
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Endpoint required^[[0m
+Usage: ha raw <endpoint> [method] [data]
+
+Examples:
+  ha raw /api/config
+  ha raw /api/states/light.living_room GET
+  ha raw /api/services/light/turn_on POST '{"entity_id": "light.kitchen"}'
+--- requests
+
+=== raw-get: raw /api/config
+--- exit 0
+--- stdout
+{
+  "location_name": "Test home",
+  "version": "2026.11.0",
+  "unit_system": {
+    "temperature": "°C"
+  }
+}
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config
+
+=== raw-post: raw /api/services/light/turn_on POST \{\"entity_id\":\ \"light.kitchen\"\}
+--- exit 0
+--- stdout
+{
+  "result": "ok"
+}
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"light.kitchen\"\} http://ha.test:8123/api/services/light/turn_on
+
+=== raw-not-json: raw /api/not_json
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: HTTP 400 from /api/not_json^[[0m
+plain text error body
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/not_json
+
+=== raw-unreachable: raw /api/unreachable
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Failed to connect to Home Assistant at http://ha.test:8123/api/unreachable^[[0m
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/unreachable
+
+=== dashboard-usage: dashboard
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Subcommand required^[[0m
+Usage: ha dashboard <list|get|set|delete> [args...]
+
+Subcommands:
+  list                        List all dashboards
+  get [url_path]              Get dashboard config (default if omitted)
+  set <url_path> <file|->     Update dashboard from file or stdin
+  delete <url_path> [-y]      Delete a dashboard
+--- requests
+
+=== dashboard-unknown: dashboard frob
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Unknown dashboard subcommand 'frob'^[[0m
+--- requests
+
+=== dashboard-list: dashboard list
+--- exit 0
+--- stdout
+^[[0;32mLovelace Dashboards^[[0m
+
+URL_PATH                  TITLE                     MODE         SIDEBAR    ADMIN   
+--------                  -----                     ----         -------    -----   
+dashboard-server          Server                    storage      yes        yes     
+map                       —                       storage      no         no      
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=lovelace/dashboards/list data= program=32506bb98964eb4e
+
+=== dashboard-get: dashboard get
+--- exit 0
+--- stdout
+{
+  "title": "Home",
+  "views": [
+    {
+      "title": "Main",
+      "cards": []
+    }
+  ]
+}
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=lovelace/config data= program=32506bb98964eb4e
+
+=== dashboard-get-path: dashboard get dashboard-server
+--- exit 0
+--- stdout
+{
+  "title": "Home",
+  "views": [
+    {
+      "title": "Main",
+      "cards": []
+    }
+  ]
+}
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=lovelace/config data={
+  "url_path": "dashboard-server"
+} program=32506bb98964eb4e
+
+=== dashboard-set-usage: dashboard set map
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: url_path and file required^[[0m
+Usage: ha dashboard set <url_path> <file|->  (use - for stdin)
+--- requests
+
+=== dashboard-set: dashboard set map -
+--- stdin {"views": []}
+--- exit 0
+--- stdout
+^[[0;32mDashboard 'map' updated successfully^[[0m
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=lovelace/config/save data={
+  "url_path": "map",
+  "config": {
+    "views": []
+  }
+} program=32506bb98964eb4e
+
+=== dashboard-set-file: dashboard set map config.json
+--- exit 0
+--- stdout
+^[[0;32mDashboard 'map' updated successfully^[[0m
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=lovelace/config/save data={
+  "url_path": "map",
+  "config": {
+    "alias": "From a file",
+    "sequence": []
+  }
+} program=32506bb98964eb4e
+
+=== dashboard-set-nofile: dashboard set map nowhere.json
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: File not found: nowhere.json^[[0m
+--- requests
+
+=== dashboard-set-bad: dashboard set map -
+--- stdin not json
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Invalid JSON input^[[0m
+--- requests
+
+=== dashboard-set-fail: dashboard set map -
+--- env STUB_WS_FAIL=lovelace/config/save
+--- stdin {"views": []}
+--- exit 1
+--- stdout
+--- stderr
+Error: stubbed failure for lovelace/config/save
+^[[0;31mError: WebSocket call failed for 'lovelace/config/save'^[[0m
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=lovelace/config/save data={
+  "url_path": "map",
+  "config": {
+    "views": []
+  }
+} program=32506bb98964eb4e
+
+=== dashboard-delete-usage: dashboard delete
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: url_path required^[[0m
+Usage: ha dashboard delete <url_path> [-y]
+--- requests
+
+=== dashboard-delete-no: dashboard delete map
+--- stdin no
+--- exit 0
+--- stdout
+^[[1;33mDelete dashboard 'map'? This cannot be undone.^[[0m
+Cancelled.
+--- stderr
+--- requests
+
+=== dashboard-delete-yes: dashboard delete map
+--- stdin yes
+--- exit 0
+--- stdout
+^[[1;33mDelete dashboard 'map'? This cannot be undone.^[[0m
+^[[0;32mDashboard 'map' deleted^[[0m
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=lovelace/config/delete data={
+  "url_path": "map"
+} program=32506bb98964eb4e
+
+=== dashboard-delete-y: dashboard delete map -y
+--- exit 0
+--- stdout
+^[[0;32mDashboard 'map' deleted^[[0m
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=lovelace/config/delete data={
+  "url_path": "map"
+} program=32506bb98964eb4e
+
+=== automation-usage: automation
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Subcommand required^[[0m
+Usage: ha automation <list|get|enable|disable|trigger|edit|rename|category|icon|create|delete|trace|reload> [args...]
+
+Subcommands:
+  list                              List all automations (with categories)
+  get <entity_id>                   Get automation configuration
+  enable <entity_id>                Enable an automation
+  disable <entity_id>               Disable an automation
+  trigger <entity_id>               Trigger an automation
+  edit <entity_id> <file|->         Update automation from file or stdin
+  rename <entity_id> <new_name>     Rename an automation
+  category <entity_id> [name]       Get or set automation category
+  icon <entity_id> [icon]           Get or set automation icon
+  create <file|->                   Create a new automation
+  delete <entity_id> [-y]           Delete an automation
+  trace <entity_id>                 View recent execution traces
+  reload                            Reload YAML automations
+--- requests
+
+=== automation-unknown: automation frob
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Unknown automation subcommand 'frob'^[[0m
+--- requests
+
+=== automation-list: automation list
+--- exit 0
+--- stdout
+^[[0;32mAutomations^[[0m
+
+ENTITY_ID                                     STATE    LAST_TRIGGERED       CATEGORY           FRIENDLY_NAME
+─────────                   ───── ────────────── ──────── ─────────────
+automation.integration_managed                ^[[0;32mon      ^[[0m never                ?                  Integration managed
+automation.kitchen_lights                     ^[[0;32mon      ^[[0m 2023-11-14 21:00:05  Lighting           Kitchen lights
+automation.yaml_only                          ^[[0;31moff     ^[[0m never                —                YAML only
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/category_registry/list data={"scope": "automation"} program=32506bb98964eb4e
+
+=== automation-list-noreg: automation list
+--- env STUB_WS_FAIL=config/entity_registry/list
+--- exit 0
+--- stdout
+^[[0;32mAutomations^[[0m
+
+ENTITY_ID                                     STATE    LAST_TRIGGERED       CATEGORY           FRIENDLY_NAME
+─────────                   ───── ────────────── ──────── ─────────────
+automation.integration_managed                ^[[0;32mon      ^[[0m never                —                Integration managed
+automation.kitchen_lights                     ^[[0;32mon      ^[[0m 2023-11-14 21:00:05  —                Kitchen lights
+automation.yaml_only                          ^[[0;31moff     ^[[0m never                —                YAML only
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
+
+=== automation-list-down: automation list
+--- env STUB_HTTP_STATUS=GET /api/states=000
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Failed to fetch states^[[0m
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+
+=== automation-get-usage: automation get
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha automation get <entity_id>
+
+Examples:
+  ha automation get automation.morning_routine
+  ha automation get morning_routine
+--- requests
+
+=== automation-get: automation get kitchen_lights
+--- exit 0
+--- stdout
+{
+  "id": "1700000000001",
+  "alias": "Kitchen lights",
+  "trigger": [],
+  "condition": [],
+  "action": []
+}
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/1700000000001
+
+=== automation-get-full: automation get automation.kitchen_lights
+--- exit 0
+--- stdout
+{
+  "id": "1700000000001",
+  "alias": "Kitchen lights",
+  "trigger": [],
+  "condition": [],
+  "action": []
+}
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/1700000000001
+
+=== automation-get-fallback: automation get integration_managed
+--- exit 0
+--- stdout
+{
+  "entity_id": "automation.integration_managed",
+  "state": "on",
+  "attributes": {
+    "id": "managed_cfg",
+    "friendly_name": "Integration managed"
+  }
+}
+--- stderr
+^[[1;33mConfig API unavailable for 'automation.integration_managed', returning entity state^[[0m
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.integration_managed
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/managed_cfg
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.integration_managed
+
+=== automation-get-yaml: automation get yaml_only
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Could not get config ID for 'automation.yaml_only'^[[0m
+^[[1;33mThis automation may be YAML-based (not editable via API)^[[0m
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.yaml_only
+
+=== automation-get-missing: automation get nowhere
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Automation 'automation.nowhere' not found^[[0m
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.nowhere
+
+=== automation-enable: automation enable kitchen_lights
+--- exit 0
+--- stdout
+^[[0;32mAutomation 'automation.kitchen_lights' enabled^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"automation.kitchen_lights\"\} http://ha.test:8123/api/services/automation/turn_on
+
+=== automation-enable-usage: automation enable
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha automation enable <entity_id>
+--- requests
+
+=== automation-disable: automation disable kitchen_lights
+--- exit 0
+--- stdout
+^[[0;32mAutomation 'automation.kitchen_lights' disabled^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"automation.kitchen_lights\"\} http://ha.test:8123/api/services/automation/turn_off
+
+=== automation-disable-usage: automation disable
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha automation disable <entity_id>
+--- requests
+
+=== automation-trigger: automation trigger kitchen_lights
+--- exit 0
+--- stdout
+^[[0;32mAutomation 'automation.kitchen_lights' triggered^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"automation.kitchen_lights\"\} http://ha.test:8123/api/services/automation/trigger
+
+=== automation-trigger-usage: automation trigger
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha automation trigger <entity_id>
+--- requests
+
+=== automation-edit-usage: automation edit kitchen_lights
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID and file required^[[0m
+Usage: ha automation edit <entity_id> <file|->  (use - for stdin)
+
+Tip: Use 'ha automation get <entity_id>' to see current config
+--- requests
+
+=== automation-edit: automation edit kitchen_lights -
+--- stdin {"alias": "Updated", "trigger": [], "action": []}
+--- exit 0
+--- stdout
+^[[0;32mAutomation updated successfully^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/automation/config/1700000000001
+
+=== automation-edit-file: automation edit kitchen_lights config.json
+--- exit 0
+--- stdout
+^[[0;32mAutomation updated successfully^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"From\ a\ file\"\,\ \"sequence\":\ \[\]\} http://ha.test:8123/api/config/automation/config/1700000000001
+
+=== automation-edit-nofile: automation edit kitchen_lights nowhere.json
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: File not found: nowhere.json^[[0m
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+
+=== automation-edit-bad: automation edit kitchen_lights -
+--- stdin not json
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Invalid JSON input^[[0m
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+
+=== automation-edit-500: automation edit kitchen_lights -
+--- env STUB_HTTP_STATUS=POST /api/config/automation/config/1700000000001=500
+--- stdin {"alias": "Updated", "trigger": [], "action": []}
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: HTTP 500 from /api/config/automation/config/1700000000001^[[0m
+{
+  "result": "ok"
+}
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/automation/config/1700000000001
+
+=== automation-rename-usage: automation rename kitchen_lights
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID and new name required^[[0m
+Usage: ha automation rename <entity_id> <new_name>
+
+Examples:
+  ha automation rename morning_routine "Morning Wake Up"
+--- requests
+
+=== automation-rename: automation rename kitchen_lights $'Cuisine \342\200\224 lumi\303\250res'
+--- exit 0
+--- stdout
+^[[0;32mAutomation renamed to 'Cuisine — lumières'^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/1700000000001
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "id": "1700000000001",\n  "alias": "Cuisine \342\200\224 lumi\303\250res",\n  "trigger": [],\n  "condition": [],\n  "action": []\n}' http://ha.test:8123/api/config/automation/config/1700000000001
+
+=== automation-rename-nocfg: automation rename integration_managed New
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Failed to get automation config^[[0m
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.integration_managed
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/managed_cfg
+
+=== automation-category-usage: automation category
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha automation category <entity_id> [category_name]
+
+Examples:
+  ha automation category morning_routine              # Get current category
+  ha automation category morning_routine "Lighting"   # Set category
+--- requests
+
+=== automation-category-get: automation category kitchen_lights
+--- exit 0
+--- stdout
+^[[0;32mCategory:^[[0m Lighting
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/category_registry/list data={"scope": "automation"} program=32506bb98964eb4e
+
+=== automation-category-get-none: automation category yaml_only
+--- exit 0
+--- stdout
+^[[1;33mNo category set for 'automation.yaml_only'^[[0m
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
+
+=== automation-category-get-unknown-id: automation category integration_managed
+--- exit 0
+--- stdout
+^[[1;33mCategory ID 'cat_gone' (name not found)^[[0m
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/category_registry/list data={"scope": "automation"} program=32506bb98964eb4e
+
+=== automation-category-get-fail: automation category kitchen_lights
+--- env STUB_WS_FAIL=config/entity_registry/list
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Failed to fetch entity registry^[[0m
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
+
+=== automation-category-set: automation category kitchen_lights lighting
+--- exit 0
+--- stdout
+^[[0;32mCategory for 'automation.kitchen_lights' set to 'lighting'^[[0m
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/category_registry/list data={"scope": "automation"} program=32506bb98964eb4e
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/update data={
+  "entity_id": "automation.kitchen_lights",
+  "categories": {
+    "automation": "cat_light"
+  }
+} program=32506bb98964eb4e
+
+=== automation-category-create: automation category kitchen_lights Climate
+--- exit 0
+--- stdout
+^[[1;33mCategory 'Climate' not found, creating...^[[0m
+^[[0;32mCategory 'Climate' created^[[0m
+^[[0;32mCategory for 'automation.kitchen_lights' set to 'Climate'^[[0m
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/category_registry/list data={"scope": "automation"} program=32506bb98964eb4e
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/category_registry/create data={
+  "scope": "automation",
+  "name": "Climate"
+} program=32506bb98964eb4e
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/update data={
+  "entity_id": "automation.kitchen_lights",
+  "categories": {
+    "automation": "cat_new"
+  }
+} program=32506bb98964eb4e
+
+=== automation-category-create-fail: automation category kitchen_lights Climate
+--- env STUB_WS_FAIL=config/category_registry/create
+--- exit 1
+--- stdout
+^[[1;33mCategory 'Climate' not found, creating...^[[0m
+--- stderr
+^[[0;31mError: Failed to create category^[[0m
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/category_registry/list data={"scope": "automation"} program=32506bb98964eb4e
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/category_registry/create data={
+  "scope": "automation",
+  "name": "Climate"
+} program=32506bb98964eb4e
+
+=== automation-category-set-fail: automation category kitchen_lights Security
+--- env STUB_WS_FAIL=config/entity_registry/update
+--- exit 1
+--- stdout
+--- stderr
+Error: stubbed failure for config/entity_registry/update
+^[[0;31mError: WebSocket call failed for 'config/entity_registry/update'^[[0m
+^[[0;31mError: Failed to update entity category^[[0m
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/category_registry/list data={"scope": "automation"} program=32506bb98964eb4e
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/update data={
+  "entity_id": "automation.kitchen_lights",
+  "categories": {
+    "automation": "cat_sec"
+  }
+} program=32506bb98964eb4e
+
+=== automation-icon-usage: automation icon
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha automation icon <entity_id> [icon]
+
+Examples:
+  ha automation icon morning_routine                # Get current icon
+  ha automation icon morning_routine mdi:weather-sunny  # Set icon
+  ha automation icon morning_routine ""              # Remove custom icon
+--- requests
+
+=== automation-icon-get: automation icon kitchen_lights
+--- exit 0
+--- stdout
+^[[0;32mIcon:^[[0m mdi:lightbulb
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
+
+=== automation-icon-get-none: automation icon yaml_only
+--- exit 0
+--- stdout
+^[[1;33mNo custom icon set for 'automation.yaml_only'^[[0m
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/list data= program=32506bb98964eb4e
+
+=== automation-icon-set: automation icon kitchen_lights mdi:weather-sunny
+--- exit 0
+--- stdout
+^[[0;32mIcon for 'automation.kitchen_lights' set to 'mdi:weather-sunny'^[[0m
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/update data={
+  "entity_id": "automation.kitchen_lights",
+  "icon": "mdi:weather-sunny"
+} program=32506bb98964eb4e
+
+=== automation-icon-remove: automation icon kitchen_lights ''
+--- exit 0
+--- stdout
+^[[0;32mCustom icon removed for 'automation.kitchen_lights'^[[0m
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/update data={
+  "entity_id": "automation.kitchen_lights",
+  "icon": null
+} program=32506bb98964eb4e
+
+=== automation-icon-set-fail: automation icon kitchen_lights mdi:x
+--- env STUB_WS_FAIL=config/entity_registry/update
+--- exit 1
+--- stdout
+--- stderr
+Error: stubbed failure for config/entity_registry/update
+^[[0;31mError: WebSocket call failed for 'config/entity_registry/update'^[[0m
+^[[0;31mError: Failed to update icon^[[0m
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=config/entity_registry/update data={
+  "entity_id": "automation.kitchen_lights",
+  "icon": "mdi:x"
+} program=32506bb98964eb4e
+
+=== automation-create-usage: automation create
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: File required^[[0m
+Usage: ha automation create <file|->  (use - for stdin)
+
+JSON format:
+  {
+    "alias": "My Automation",
+    "description": "...",
+    "trigger": [...],
+    "condition": [...],
+    "action": [...]
+  }
+--- requests
+
+=== automation-create: automation create -
+--- stdin {"alias": "Updated", "trigger": [], "action": []}
+--- exit 0
+--- stdout
+^[[0;32mAutomation created (config ID: 1700000000123)^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/automation/config/1700000000123
+
+=== automation-create-file: automation create config.json
+--- exit 0
+--- stdout
+^[[0;32mAutomation created (config ID: 1700000000123)^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"From\ a\ file\"\,\ \"sequence\":\ \[\]\} http://ha.test:8123/api/config/automation/config/1700000000123
+
+=== automation-create-bad: automation create -
+--- stdin {
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Invalid JSON input^[[0m
+--- requests
+
+=== automation-delete-usage: automation delete
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha automation delete <entity_id> [-y]
+--- requests
+
+=== automation-delete-no: automation delete kitchen_lights
+--- stdin no
+--- exit 0
+--- stdout
+^[[1;33mDelete automation 'automation.kitchen_lights'? This cannot be undone.^[[0m
+Cancelled.
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+
+=== automation-delete-yes: automation delete kitchen_lights
+--- stdin yes
+--- exit 0
+--- stdout
+^[[1;33mDelete automation 'automation.kitchen_lights'? This cannot be undone.^[[0m
+^[[0;32mAutomation 'automation.kitchen_lights' deleted^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+curl -s --connect-timeout 5 --max-time 30 -X DELETE -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/1700000000001
+
+=== automation-delete-y: automation delete kitchen_lights -y
+--- exit 0
+--- stdout
+^[[0;32mAutomation 'automation.kitchen_lights' deleted^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+curl -s --connect-timeout 5 --max-time 30 -X DELETE -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/automation/config/1700000000001
+
+=== automation-trace-usage: automation trace
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha automation trace <entity_id>
+--- requests
+
+=== automation-trace: automation trace kitchen_lights
+--- exit 0
+--- stdout
+^[[0;32mTraces for automation.kitchen_lights^[[0m (3 runs)
+
+TIMESTAMP            STATE      EXECUTION      TRIGGER                        RUN_ID
+───────── ───── ───────── ───────          ──────
+2023-11-14 22:10:00  ^[[0;34mrunning   ^[[0m —            —                            r3
+2023-11-14 22:00:00  ^[[0;31merror     ^[[0m error          time pattern                   r2
+2023-11-14 21:00:05  ^[[0;32mstopped   ^[[0m finished       state of binary_sensor.motio   r1
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+ws url=ws://ha.test:8123/api/websocket token=test-token type=trace/list data={"domain": "automation"} program=32506bb98964eb4e
+
+=== automation-trace-none: automation trace integration_managed
+--- exit 0
+--- stdout
+^[[1;33mNo traces found for 'automation.integration_managed'^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.integration_managed
+ws url=ws://ha.test:8123/api/websocket token=test-token type=trace/list data={"domain": "automation"} program=32506bb98964eb4e
+
+=== automation-trace-fail: automation trace kitchen_lights
+--- env STUB_WS_FAIL=trace/list
+--- exit 1
+--- stdout
+--- stderr
+Error: stubbed failure for trace/list
+^[[0;31mError: WebSocket call failed for 'trace/list'^[[0m
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/automation.kitchen_lights
+ws url=ws://ha.test:8123/api/websocket token=test-token type=trace/list data={"domain": "automation"} program=32506bb98964eb4e
+
+=== automation-reload: automation reload
+--- exit 0
+--- stdout
+^[[0;32mAutomations reloaded^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\} http://ha.test:8123/api/services/automation/reload
+
+=== script-usage: script
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Subcommand required^[[0m
+Usage: ha script <list|get|trigger|edit|create|delete|trace|reload> [args...]
+
+Subcommands:
+  list                              List all scripts
+  get <entity_id>                   Get script configuration
+  trigger <entity_id>               Trigger/run a script
+  edit <entity_id> <file|->         Update script from file or stdin
+  create <script_id> <file|->       Create a new script
+  delete <entity_id> [-y]           Delete a script
+  trace <entity_id>                 View recent execution traces
+  reload                            Reload YAML scripts
+--- requests
+
+=== script-unknown: script frob
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Unknown script subcommand 'frob'^[[0m
+--- requests
+
+=== script-list: script list
+--- exit 0
+--- stdout
+^[[0;32mScripts^[[0m
+
+ENTITY_ID                                     STATE    LAST_TRIGGERED       FRIENDLY_NAME
+─────────                   ───── ────────────── ─────────────
+script.movie_time                             ^[[0;32moff     ^[[0m 2023-11-13 19:30:00  Movie time
+script.running_one                            ^[[0;34mon      ^[[0m never                Running one
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+
+=== script-get-usage: script get
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha script get <entity_id>
+
+Examples:
+  ha script get script.movie_time
+  ha script get movie_time
+--- requests
+
+=== script-get: script get movie_time
+--- exit 0
+--- stdout
+{
+  "alias": "Movie time",
+  "sequence": [],
+  "mode": "single"
+}
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/script/config/movie_time
+
+=== script-get-missing: script get nowhere
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Script 'script.nowhere' not found^[[0m
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.nowhere
+
+=== script-trigger: script trigger script.movie_time
+--- exit 0
+--- stdout
+^[[0;32mScript 'script.movie_time' triggered^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"script.movie_time\"\} http://ha.test:8123/api/services/script/turn_on
+
+=== script-trigger-usage: script trigger
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha script trigger <entity_id>
+--- requests
+
+=== script-edit-usage: script edit movie_time
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID and file required^[[0m
+Usage: ha script edit <entity_id> <file|->  (use - for stdin)
+
+Tip: Use 'ha script get <entity_id>' to see current config
+--- requests
+
+=== script-edit: script edit movie_time -
+--- stdin {"alias": "Updated", "trigger": [], "action": []}
+--- exit 0
+--- stdout
+^[[0;32mScript 'movie_time' updated successfully^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/script/config/movie_time
+
+=== script-edit-bad: script edit movie_time -
+--- stdin nope
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Invalid JSON input^[[0m
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
+
+=== script-create-usage: script create my_script
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Script ID and file required^[[0m
+Usage: ha script create <script_id> <file|->  (use - for stdin)
+
+The script_id becomes the entity ID: script.<script_id>
+
+JSON format:
+  {
+    "alias": "My Script",
+    "sequence": [...],
+    "mode": "single"
+  }
+
+Example:
+  echo '{"alias":"Test","sequence":[],"mode":"single"}' | ha script create my_script -
+--- requests
+
+=== script-create: script create my_script -
+--- stdin {"alias": "Updated", "trigger": [], "action": []}
+--- exit 0
+--- stdout
+^[[0;32mScript created: script.my_script^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/script/config/my_script
+
+=== script-create-file: script create my_script config.json
+--- exit 0
+--- stdout
+^[[0;32mScript created: script.my_script^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"From\ a\ file\"\,\ \"sequence\":\ \[\]\} http://ha.test:8123/api/config/script/config/my_script
+
+=== script-delete-usage: script delete
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha script delete <entity_id> [-y]
+--- requests
+
+=== script-delete-no: script delete movie_time
+--- stdin no
+--- exit 0
+--- stdout
+^[[1;33mDelete script 'script.movie_time'? This cannot be undone.^[[0m
+Cancelled.
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
+
+=== script-delete-y: script delete movie_time -y
+--- exit 0
+--- stdout
+^[[0;32mScript 'script.movie_time' deleted^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
+curl -s --connect-timeout 5 --max-time 30 -X DELETE -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/script/config/movie_time
+
+=== script-trace-usage: script trace
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha script trace <entity_id>
+--- requests
+
+=== script-trace: script trace movie_time
+--- exit 0
+--- stdout
+^[[0;32mTraces for script.movie_time^[[0m (1 runs)
+
+TIMESTAMP            STATE      EXECUTION      TRIGGER                        RUN_ID
+───────── ───── ───────── ───────          ──────
+2023-11-13 19:30:00  ^[[0;32mstopped   ^[[0m finished       manual                         s1
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.movie_time
+ws url=ws://ha.test:8123/api/websocket token=test-token type=trace/list data={"domain": "script"} program=32506bb98964eb4e
+
+=== script-trace-none: script trace running_one
+--- exit 0
+--- stdout
+^[[1;33mNo traces found for 'script.running_one'^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/script.running_one
+ws url=ws://ha.test:8123/api/websocket token=test-token type=trace/list data={"domain": "script"} program=32506bb98964eb4e
+
+=== script-reload: script reload
+--- exit 0
+--- stdout
+^[[0;32mScripts reloaded^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\} http://ha.test:8123/api/services/script/reload
+
+=== scene-usage: scene
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Subcommand required^[[0m
+Usage: ha scene <list|get|activate|edit|create|delete|reload> [args...]
+
+Subcommands:
+  list                          List all scenes
+  get <entity_id>               Get scene configuration
+  activate <entity_id>          Activate a scene
+  edit <entity_id> <file|->     Update scene from file or stdin
+  create <file|->               Create a new scene
+  delete <entity_id> [-y]       Delete a scene
+  reload                        Reload YAML scenes
+--- requests
+
+=== scene-unknown: scene frob
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Unknown scene subcommand 'frob'^[[0m
+--- requests
+
+=== scene-list: scene list
+--- exit 0
+--- stdout
+^[[0;32mScenes^[[0m
+
+ENTITY_ID                                FRIENDLY_NAME
+─────────              ─────────────
+scene.yaml_scene                         YAML scene
+scene.evening                            Évening — 夜
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states
+
+=== scene-get-usage: scene get
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha scene get <entity_id>
+
+Examples:
+  ha scene get scene.movie_time
+  ha scene get movie_time
+--- requests
+
+=== scene-get: scene get evening
+--- exit 0
+--- stdout
+{
+  "id": "1600000000002",
+  "name": "Evening",
+  "entities": {
+    "light.living_room": {
+      "state": "on"
+    }
+  }
+}
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/scene/config/1600000000002
+
+=== scene-get-yaml: scene get yaml_scene
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Could not get config ID for 'scene.yaml_scene'^[[0m
+^[[1;33mThis scene may be YAML-based (not editable via API)^[[0m
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.yaml_scene
+
+=== scene-activate-usage: scene activate
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha scene activate <entity_id> [--transition N]
+
+Examples:
+  ha scene activate scene.movie_time
+  ha scene activate movie_time --transition 5
+--- requests
+
+=== scene-activate: scene activate evening
+--- exit 0
+--- stdout
+^[[0;32mScene 'scene.evening' activated^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"entity_id\":\ \"scene.evening\"\} http://ha.test:8123/api/services/scene/turn_on
+
+=== scene-activate-transition: scene activate scene.evening --transition 5
+--- exit 0
+--- stdout
+^[[0;32mScene 'scene.evening' activated^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d $'{\n  "entity_id": "scene.evening",\n  "transition": 5\n}' http://ha.test:8123/api/services/scene/turn_on
+
+=== scene-activate-transition-missing: scene activate evening --transition
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: --transition requires a value^[[0m
+--- requests
+
+=== scene-activate-bad-option: scene activate evening --fast
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Unknown option '--fast'^[[0m
+--- requests
+
+=== scene-edit-usage: scene edit evening
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID and file required^[[0m
+Usage: ha scene edit <entity_id> <file|->  (use - for stdin)
+
+Tip: Use 'ha scene get <entity_id>' to see current config
+--- requests
+
+=== scene-edit: scene edit evening -
+--- stdin {"alias": "Updated", "trigger": [], "action": []}
+--- exit 0
+--- stdout
+^[[0;32mScene updated successfully^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/scene/config/1600000000002
+
+=== scene-create-usage: scene create
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: File required^[[0m
+Usage: ha scene create <file|->  (use - for stdin)
+
+JSON format:
+  {
+    "name": "My Scene",
+    "entities": {
+      "light.living_room": {"state": "on", "brightness": 200}
+    }
+  }
+--- requests
+
+=== scene-create: scene create -
+--- stdin {"alias": "Updated", "trigger": [], "action": []}
+--- exit 0
+--- stdout
+^[[0;32mScene created (config ID: 1700000000123)^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\"alias\":\ \"Updated\"\,\ \"trigger\":\ \[\]\,\ \"action\":\ \[\]\} http://ha.test:8123/api/config/scene/config/1700000000123
+
+=== scene-create-bad: scene create -
+--- stdin x
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Invalid JSON input^[[0m
+--- requests
+
+=== scene-delete-usage: scene delete
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Entity ID required^[[0m
+Usage: ha scene delete <entity_id> [-y]
+--- requests
+
+=== scene-delete-no: scene delete evening
+--- stdin no
+--- exit 0
+--- stdout
+^[[1;33mDelete scene 'scene.evening'? This cannot be undone.^[[0m
+Cancelled.
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
+
+=== scene-delete-yes: scene delete evening
+--- stdin yes
+--- exit 0
+--- stdout
+^[[1;33mDelete scene 'scene.evening'? This cannot be undone.^[[0m
+^[[0;32mScene 'scene.evening' deleted^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X GET -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/states/scene.evening
+curl -s --connect-timeout 5 --max-time 30 -X DELETE -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} http://ha.test:8123/api/config/scene/config/1600000000002
+
+=== scene-reload: scene reload
+--- exit 0
+--- stdout
+^[[0;32mScenes reloaded^[[0m
+--- stderr
+--- requests
+curl -s --connect-timeout 5 --max-time 30 -X POST -H Authorization:\ Bearer\ test-token -H Content-Type:\ application/json -w \\n%\{http_code\} -d \{\} http://ha.test:8123/api/services/scene/reload
+
+=== blueprint-usage: blueprint
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Subcommand required^[[0m
+Usage: ha blueprint <list|get|import|delete> [args...]
+
+Subcommands:
+  list [domain]                     List blueprints (default: automation)
+  get <path> [domain]               Get blueprint details
+  import <url> [domain]             Import blueprint from URL
+  delete <path> [domain] [-y]       Delete a blueprint
+
+Domains: automation (default), script
+--- requests
+
+=== blueprint-unknown: blueprint frob
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Unknown blueprint subcommand 'frob'^[[0m
+--- requests
+
+=== blueprint-list: blueprint list
+--- exit 0
+--- stdout
+^[[0;32mBlueprints (automation)^[[0m
+
+PATH                                     NAME                                DOMAIN
+────                             ────                        ──────
+homeassistant/motion_light.yaml          Motion-activated Light              automation
+community/notify.yaml                    Notify élégant                    automation
+broken.yaml                              —                                 automation
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=blueprint/list data={"domain": "automation"} program=32506bb98964eb4e
+
+=== blueprint-list-script: blueprint list script
+--- exit 0
+--- stdout
+^[[0;32mBlueprints (script)^[[0m
+
+PATH                                     NAME                                DOMAIN
+────                             ────                        ──────
+homeassistant/motion_light.yaml          Motion-activated Light              script
+community/notify.yaml                    Notify élégant                    script
+broken.yaml                              —                                 script
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=blueprint/list data={"domain": "script"} program=32506bb98964eb4e
+
+=== blueprint-get-usage: blueprint get
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Blueprint path required^[[0m
+Usage: ha blueprint get <path> [domain]
+
+Examples:
+  ha blueprint get motion_light.yaml
+  ha blueprint get motion_light.yaml automation
+--- requests
+
+=== blueprint-get: blueprint get homeassistant/motion_light.yaml
+--- exit 0
+--- stdout
+{
+  "metadata": {
+    "name": "Motion-activated Light",
+    "domain": "automation"
+  }
+}
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=blueprint/list data={"domain": "automation"} program=32506bb98964eb4e
+
+=== blueprint-get-missing: blueprint get nowhere.yaml script
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Blueprint 'nowhere.yaml' not found in domain 'script'^[[0m
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=blueprint/list data={"domain": "script"} program=32506bb98964eb4e
+
+=== blueprint-import-usage: blueprint import
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: URL required^[[0m
+Usage: ha blueprint import <url> [domain]
+
+Examples:
+  ha blueprint import https://community.home-assistant.io/...
+  ha blueprint import https://github.com/... script
+--- requests
+
+=== blueprint-import: blueprint import https://example.test/presence.yaml
+--- exit 0
+--- stdout
+^[[0;32mBlueprint imported: Presence (automation/someone/presence.yaml)^[[0m
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=blueprint/import data={
+  "url": "https://example.test/presence.yaml"
+} program=32506bb98964eb4e
+ws url=ws://ha.test:8123/api/websocket token=test-token type=blueprint/save data={
+  "domain": "automation",
+  "path": "someone/presence.yaml",
+  "yaml": "blueprint:\n  name: Presence\n  domain: automation"
+} program=32506bb98964eb4e
+
+=== blueprint-import-script: blueprint import https://example.test/presence.yaml script
+--- exit 0
+--- stdout
+^[[0;32mBlueprint imported: Presence (script/someone/presence.yaml)^[[0m
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=blueprint/import data={
+  "url": "https://example.test/presence.yaml"
+} program=32506bb98964eb4e
+ws url=ws://ha.test:8123/api/websocket token=test-token type=blueprint/save data={
+  "domain": "script",
+  "path": "someone/presence.yaml",
+  "yaml": "blueprint:\n  name: Presence\n  domain: automation"
+} program=32506bb98964eb4e
+
+=== blueprint-import-savefail: blueprint import https://example.test/presence.yaml
+--- env STUB_WS_FAIL=blueprint/save
+--- exit 1
+--- stdout
+{
+  "suggested_filename": "someone/presence.yaml",
+  "raw_data": "blueprint:\n  name: Presence\n  domain: automation\n",
+  "blueprint": {
+    "metadata": {
+      "name": "Presence"
+    }
+  },
+  "validation_errors": null
+}
+--- stderr
+Error: stubbed failure for blueprint/save
+^[[0;31mError: WebSocket call failed for 'blueprint/save'^[[0m
+^[[1;33mBlueprint fetched but failed to save. Raw data:^[[0m
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=blueprint/import data={
+  "url": "https://example.test/presence.yaml"
+} program=32506bb98964eb4e
+ws url=ws://ha.test:8123/api/websocket token=test-token type=blueprint/save data={
+  "domain": "automation",
+  "path": "someone/presence.yaml",
+  "yaml": "blueprint:\n  name: Presence\n  domain: automation"
+} program=32506bb98964eb4e
+
+=== blueprint-import-fail: blueprint import https://example.test/presence.yaml
+--- env STUB_WS_FAIL=blueprint/import
+--- exit 1
+--- stdout
+--- stderr
+Error: stubbed failure for blueprint/import
+^[[0;31mError: WebSocket call failed for 'blueprint/import'^[[0m
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=blueprint/import data={
+  "url": "https://example.test/presence.yaml"
+} program=32506bb98964eb4e
+
+=== blueprint-delete-usage: blueprint delete
+--- exit 1
+--- stdout
+--- stderr
+^[[0;31mError: Blueprint path required^[[0m
+Usage: ha blueprint delete <path> [domain] [-y]
+
+Examples:
+  ha blueprint delete motion_light.yaml
+  ha blueprint delete motion_light.yaml automation -y
+--- requests
+
+=== blueprint-delete-no: blueprint delete community/notify.yaml
+--- stdin no
+--- exit 0
+--- stdout
+^[[1;33mDelete blueprint 'community/notify.yaml' from domain 'automation'? This cannot be undone.^[[0m
+Cancelled.
+--- stderr
+--- requests
+
+=== blueprint-delete-y: blueprint delete community/notify.yaml script -y
+--- exit 0
+--- stdout
+^[[0;32mBlueprint 'community/notify.yaml' deleted from domain 'script'^[[0m
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=blueprint/delete data={
+  "domain": "script",
+  "path": "community/notify.yaml"
+} program=32506bb98964eb4e
+
+=== blueprint-delete-y-first: blueprint delete community/notify.yaml -y script
+--- exit 0
+--- stdout
+^[[0;32mBlueprint 'community/notify.yaml' deleted from domain 'script'^[[0m
+--- stderr
+--- requests
+ws url=ws://ha.test:8123/api/websocket token=test-token type=blueprint/delete data={
+  "domain": "script",
+  "path": "community/notify.yaml"
+} program=32506bb98964eb4e
+

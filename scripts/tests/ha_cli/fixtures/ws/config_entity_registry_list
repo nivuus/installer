@@ -1,0 +1,26 @@
+[
+  {
+    "entity_id": "automation.kitchen_lights",
+    "categories": {
+      "automation": "cat_light"
+    },
+    "icon": "mdi:lightbulb"
+  },
+  {
+    "entity_id": "automation.integration_managed",
+    "categories": {
+      "automation": "cat_gone"
+    },
+    "icon": null
+  },
+  {
+    "entity_id": "automation.yaml_only",
+    "categories": {},
+    "icon": null
+  },
+  {
+    "entity_id": "light.living_room",
+    "categories": {},
+    "icon": null
+  }
+]

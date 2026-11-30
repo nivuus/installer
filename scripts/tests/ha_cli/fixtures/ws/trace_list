@@ -1,0 +1,40 @@
+[
+  {
+    "item_id": "1700000000001",
+    "run_id": "r1",
+    "state": "stopped",
+    "script_execution": "finished",
+    "trigger": "state of binary_sensor.motion",
+    "timestamp": {
+      "start": "2023-11-14T21:00:05.1+00:00"
+    }
+  },
+  {
+    "item_id": "1700000000001",
+    "run_id": "r2",
+    "state": "error",
+    "script_execution": "error",
+    "trigger": "time pattern",
+    "timestamp": {
+      "start": "2023-11-14T22:00:00.0+00:00"
+    }
+  },
+  {
+    "item_id": "1700000000001",
+    "run_id": "r3",
+    "state": "running",
+    "timestamp": {
+      "start": "2023-11-14T22:10:00.0+00:00"
+    }
+  },
+  {
+    "item_id": "movie_time",
+    "run_id": "s1",
+    "state": "stopped",
+    "script_execution": "finished",
+    "trigger": "manual",
+    "timestamp": {
+      "start": "2023-11-13T19:30:00+00:00"
+    }
+  }
+]

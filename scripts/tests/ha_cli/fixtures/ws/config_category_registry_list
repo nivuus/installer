@@ -1,0 +1,10 @@
+[
+  {
+    "category_id": "cat_light",
+    "name": "Lighting"
+  },
+  {
+    "category_id": "cat_sec",
+    "name": "Security"
+  }
+]

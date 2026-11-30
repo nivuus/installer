@@ -1,0 +1,8 @@
+{
+  "entity_id": "script.movie_time",
+  "state": "off",
+  "attributes": {
+    "friendly_name": "Movie time",
+    "last_triggered": "2023-11-13T19:30:00+00:00"
+  }
+}

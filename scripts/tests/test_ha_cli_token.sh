@@ -20,7 +20,13 @@ cat > "$TMP/bin/curl" <<'EOF'
 printf '%s\n' "$@" > "$CURL_LOG"
 echo '{}'
 EOF
-chmod 755 "$TMP/bin/curl"
+# Stub python3, ws_call's WebSocket client: record that it ran.
+cat > "$TMP/bin/python3" <<'PY'
+#!/bin/bash
+echo "python3 WS_TYPE=$WS_TYPE" > "$CURL_LOG"
+echo null
+PY
+chmod 755 "$TMP/bin/curl" "$TMP/bin/python3"
 
 PASS=0 FAIL=0
 ok()   { PASS=$((PASS+1)); echo "  ok   — $1"; }
@@ -51,6 +57,14 @@ out=$(run "$TMP/empty")
 check "exits 1" "exit=1" "$out"
 check "names the config file" "$TMP/empty/.config/nivuus/ha.conf" "$out"
 check "curl never called" "<curl not called>" "$(sent)"
+
+echo "--- a WebSocket command without a token: refused as well"
+rm -f "$TMP/curl.log"
+out=$(env -i PATH="$TMP/bin:/usr/bin:/bin" HOME="$TMP/empty" CURL_LOG="$TMP/curl.log" \
+    bash "$HA" dashboard list 2>&1; echo "exit=$?")
+check "exits 1" "exit=1" "$out"
+check "says the token is missing" "token not configured" "$out"
+check "neither curl nor python3 called" "<curl not called>" "$(sent)"
 
 echo "--- help needs no token"
 rm -f "$TMP/curl.log"
