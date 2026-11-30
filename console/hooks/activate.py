@@ -73,6 +73,9 @@ WANTS = {
     # (guest/agent_sync.py): the timer converges, the path accelerates.
     "nivuus-guest-agent-sync.timer": "timers.target.wants",
     "nivuus-guest-agent-sync.path": "paths.target.wants",
+    # Brings the guest's virtio-fs shares back after every wake from
+    # hibernation (guest/share_heal.py).
+    "nivuus-guest-share-heal.timer": "timers.target.wants",
 }
 
 UNIT_DIR = "etc/systemd/system"

@@ -292,7 +292,8 @@ def sync(args, host=guest.Host) -> int:
     if not view.share:
         return notice(state, args, f"noshare:{dom_id}", "info",
                       f"deferred: the Console share is not mounted in the guest "
-                      f"({guest.SHARE_LETTER}:)")
+                      f"({guest.SHARE_LETTER}:); nivuus-guest-share-heal.service "
+                      "restores it after a wake, and the next pass delivers")
 
     action = ("start it" if view.sha256 == want
               else f"replace {view.sha256} with {what}")

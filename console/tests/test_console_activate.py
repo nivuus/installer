@@ -61,6 +61,8 @@ LINKS = {
         "/etc/systemd/system/nivuus-guest-agent-sync.timer",
     "etc/systemd/system/paths.target.wants/nivuus-guest-agent-sync.path":
         "/etc/systemd/system/nivuus-guest-agent-sync.path",
+    "etc/systemd/system/timers.target.wants/nivuus-guest-share-heal.timer":
+        "/etc/systemd/system/nivuus-guest-share-heal.timer",
 }
 
 failures = []
@@ -130,7 +132,7 @@ with tempfile.TemporaryDirectory() as root:
     for name in ("vm-trigger-47984.socket", "vm-trigger-47989.socket",
                  "vm-idle-shutdown.timer", "nivuus-guest-ready.timer",
                  "nivuus-vm-control.socket", "nivuus-guest-agent-sync.timer",
-                 "nivuus-guest-agent-sync.path"):
+                 "nivuus-guest-agent-sync.path", "nivuus-guest-share-heal.timer"):
         open(os.path.join(units, name), "w").write("[Unit]\n")
 
     bin_dir = os.path.join(root, "stub-bin")
@@ -181,7 +183,7 @@ spec = importlib.util.spec_from_file_location("console_activate", HOOK)
 activate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(activate)
 
-check("start_now covers exactly the seven armed units",
+check("start_now covers exactly the eight armed units",
       sorted(activate.WANTS) == sorted([
           "vm-idle-shutdown.timer",
           "vm-trigger-47984.socket",
@@ -189,7 +191,8 @@ check("start_now covers exactly the seven armed units",
           "nivuus-guest-ready.timer",
           "nivuus-vm-control.socket",
           "nivuus-guest-agent-sync.timer",
-          "nivuus-guest-agent-sync.path"]))
+          "nivuus-guest-agent-sync.path",
+          "nivuus-guest-share-heal.timer"]))
 
 with tempfile.TemporaryDirectory() as bin_dir:
     log = stub_systemctl(bin_dir)
