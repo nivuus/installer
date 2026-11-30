@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping
@@ -57,6 +59,23 @@ def command_label(argv: list[str]) -> str:
     return head
 
 
+# How much of a failed command's stderr its refusal quotes: enough for the
+# one sentence a refusing script writes last (domain.py's guards are one
+# line each), bounded so a command that dumps a traceback cannot bury the
+# operator's single classified line under it.
+STDERR_TAIL_LINES = 3
+STDERR_TAIL_CHARS = 600
+
+
+def stderr_tail(text: str) -> str:
+    """The last few non-empty lines of `text`, joined, bounded in size."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    tail = " | ".join(lines[-STDERR_TAIL_LINES:])
+    if len(tail) > STDERR_TAIL_CHARS:
+        tail = "..." + tail[-STDERR_TAIL_CHARS:]
+    return tail
+
+
 def default_runner(argv: list[str], *,
                    env: Mapping[str, str] | None = None) -> None:
     """Launch a step's command, refusing loudly on a non-zero exit.
@@ -67,9 +86,27 @@ def default_runner(argv: list[str], *,
     itself, so PATH and the rest of the parent environment stay intact.
     Every other step passes None, which means "inherit unchanged", exactly
     the behaviour before this parameter existed.
+
+    THE CHILD'S STDERR IS QUOTED IN THE REFUSAL. The packages engine keeps
+    only the LAST line a hook writes to stderr (installer/packages/runner.py),
+    and that line is the hook's own classification - so a command's own
+    reason, written before it, never reached anyone: on 2026-11-30 `define`
+    failed as "domain.py exited with status 1" and nothing more, while
+    domain.py had said exactly which guard refused. The stream goes to a
+    file, never a pipe (a long build could fill a pipe nobody drains), is
+    passed through to this process's stderr unchanged, and its tail is folded
+    into the GuestBuildError message.
     """
-    proc = subprocess.run(argv, check=False, env=env)
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8",
+                                errors="replace") as err:
+        proc = subprocess.run(argv, check=False, env=env, stderr=err)
+        err.seek(0)
+        captured = err.read()
+    if captured:
+        sys.stderr.write(captured)
+        sys.stderr.flush()
     if proc.returncode != 0:
+        tail = stderr_tail(captured)
         raise GuestBuildError(
             f"{command_label(argv)} exited with status {proc.returncode}: "
-            f"{' '.join(argv)}")
+            f"{' '.join(argv)}" + (f" - {tail}" if tail else ""))

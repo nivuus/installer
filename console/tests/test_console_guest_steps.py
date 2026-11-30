@@ -644,7 +644,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("start est fait quand le domaine ne dit pas shut off",
           st["start"].already_done(), True)
     check("les predicats interrogent bien virsh sur le domaine",
-          ["dumpxml", "Windows"] in v.calls and ["domstate", "Windows"] in v.calls,
+          ["dumpxml", "--inactive", "Windows"] in v.calls and ["domstate", "Windows"] in v.calls,
           True)
 
 with tempfile.TemporaryDirectory() as tmp:
