@@ -314,6 +314,7 @@ def arg(cmd, flag):
 # compares the two values rather than reading source text.
 sys.path.insert(0, os.path.join(CONSOLE, "guest"))
 import fetch_payload  # noqa: E402
+import payload  # noqa: E402
 check("guest_steps and fetch_payload name the same agent directory",
       str(steps.PAYLOAD_AGENT_DIR), fetch_payload.AGENT_DIRNAME)
 
@@ -467,11 +468,13 @@ with tempfile.TemporaryDirectory() as tmp:
     check("un secret perime doit etre reecrit",
           other["secrets"].already_done(), False)
 
-    # payload: the predicate stays shallow - fetch_payload.py is offline-first
-    # and cheap to replay - but shallow is NOT "any file at all". It names the
-    # pinned installers (a tree staged before they were downloads, or before a
-    # pin bump, must replay the step) and the desk agent, judged against what
-    # desk published at the moment the question is asked.
+    # payload: the predicate does not re-verify digests - fetch_payload.py is
+    # offline-first and cheap to replay - but it asks build.py's own question
+    # (payload.missing_binaries), names the pinned installers (a tree staged
+    # before they were downloads, or before a pin bump, must replay the step)
+    # and judges the desk agent against what desk published at the moment the
+    # question is asked. The retro side has its own suite,
+    # test_console_payload_retro.py.
     payload_dir = pathlib.Path(payload_cmd[payload_cmd.index("--drivers-dir") + 1])
     payload_dir.mkdir(parents=True, exist_ok=True)
     check("un repertoire de payload vide n est pas fait",
@@ -483,9 +486,15 @@ with tempfile.TemporaryDirectory() as tmp:
     for rel in steps.payload_witnesses():
         (payload_dir / rel).parent.mkdir(parents=True, exist_ok=True)
         (payload_dir / rel).write_text("MZ")
+    check("the pinned installers alone are not what build.py requires",
+          st["payload"].already_done(), False)
+    for subdir, pattern, _what in payload.REQUIRED_BINARIES:
+        staged = payload_dir.joinpath(*subdir.split("/"), pattern.replace("*", "x"))
+        staged.parent.mkdir(parents=True, exist_ok=True)
+        staged.write_text("MZ")
     # NO DESK ON THIS MACHINE: a console without desk is a valid machine,
     # and its payload is complete without any agent.
-    check("without desk, the pinned installers alone make the payload done",
+    check("without desk, build.py's list and the pins make the payload done",
           st["payload"].already_done(), True)
     # ...but an agent.exe left in the tree by an earlier run is stale: the
     # step must replay so fetch_payload.py removes it.
