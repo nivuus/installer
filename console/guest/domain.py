@@ -49,9 +49,11 @@ DOMAIN_NAME = "Windows"
 MAC = "52:54:00:48:e0:3e"
 BRIDGE = "internalBridge"
 NVRAM_PATH = "/var/lib/libvirt/qemu/nvram/Windows_VARS.fd"
-# The Secure Boot varstore template (Microsoft keys enrolled). libvirt copies
-# it into NVRAM_PATH at a first start; for the install domain, domain.py
-# writes that copy itself, with the one-shot boot entry (boot_once.py).
+# The Secure Boot varstore template (Microsoft 2011 keys enrolled). libvirt
+# copies it into NVRAM_PATH at a first start when that file is absent;
+# domain.py writes that copy itself after `define` (key_fresh_varstore()),
+# with Microsoft's 2023 keys added and, for the install domain, the
+# one-shot boot entry (boot_once.py).
 NVRAM_TEMPLATE = "/usr/share/OVMF/OVMF_VARS_4M.ms.fd"
 # Quatre partages CIBLES, jamais la racine. La production exposait
 # /media/data en entier en lecture/ecriture : un incident dans un invite ouvert
@@ -363,6 +365,26 @@ def arm_first_boot(medium: str, *, nvram_path: str = NVRAM_PATH,
                   medium_device_path(proc.stdout, medium))
 
 
+def key_fresh_varstore(windows_iso: str | None, *,
+                       nvram_path: str = NVRAM_PATH,
+                       template: str = NVRAM_TEMPLATE, virsh=None) -> None:
+    """Right after a successful `define`: write the varstore libvirt would
+    otherwise copy from `template` at the first start, so it carries
+    Microsoft's current Secure Boot keys (guest/secureboot_keys.py).
+
+    The install domain gets its one-shot boot too (arm_first_boot). A
+    media-less define writes one only when none exists: an existing
+    varstore - the steady-state redefinition's `--keyed-varstore` case - is
+    the console's own, with Windows' boot entries and the keys Windows has
+    added since, and is never rewritten.
+    """
+    if windows_iso:
+        arm_first_boot(windows_iso, nvram_path=nvram_path,
+                       template=template, virsh=virsh)
+    elif not Path(nvram_path).exists():
+        seed_varstore(template, nvram_path)
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     """Extracted from main() so a caller (a test, notably) can parse an argv
     and inspect the resulting namespace without running any of main()'s own
@@ -427,9 +449,9 @@ def main() -> int:
         finally:
             # Clean up the temp file regardless of success or failure
             path.unlink(missing_ok=True)
-        if proc.returncode != 0 or not args.windows_iso:
+        if proc.returncode != 0:
             return proc.returncode
-        arm_first_boot(args.windows_iso)
+        key_fresh_varstore(args.windows_iso)
         return 0
     except (DomainError, HardwareError, BootOnceError) as exc:
         # Detection and build failures are operator-facing, not bugs: report
