@@ -229,6 +229,8 @@ with tempfile.TemporaryDirectory() as tmp:
         "etc/systemd/system/nivuus-guest-agent-sync.path",
         "etc/systemd/system/nivuus-guest-share-heal.service",
         "etc/systemd/system/nivuus-guest-share-heal.timer",
+        "etc/systemd/system/nivuus-guest-smartmontools.service",
+        "etc/systemd/system/nivuus-guest-smartmontools.timer",
         "etc/systemd/system/vm-trigger-47984.service.d/no-start-limit.conf",
         "etc/systemd/system/vm-trigger-47989.service.d/no-start-limit.conf",
     ]

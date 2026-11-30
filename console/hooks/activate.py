@@ -76,6 +76,9 @@ WANTS = {
     # Brings the guest's virtio-fs shares back after every wake from
     # hibernation (guest/share_heal.py).
     "nivuus-guest-share-heal.timer": "timers.target.wants",
+    # Installs the pinned smartmontools in a guest provisioned before stage
+    # 38 existed, or whose stage 38 failed (guest/smartmontools_sync.py).
+    "nivuus-guest-smartmontools.timer": "timers.target.wants",
 }
 
 UNIT_DIR = "etc/systemd/system"

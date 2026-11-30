@@ -1,0 +1,11 @@
+[Unit]
+Description=Install the pinned smartmontools in the Windows guest (SMART of its passed-through NVMe)
+# Started by nivuus-guest-smartmontools.timer. No [Install] section: like
+# nivuus-guest-share-heal.service, only its trigger is armed.
+
+[Service]
+Type=oneshot
+# Run in place, from the package tree `nivuus update console` replaces.
+ExecStart=/usr/bin/python3 /opt/nivuus-packages/console/guest/smartmontools_sync.py
+# A probe is bounded at 2 min and an install at 7 min by smartmontools_sync.py.
+TimeoutStartSec=12min

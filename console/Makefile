@@ -1,8 +1,9 @@
 # Nivuus console package — test target.
 #
 # test          Run every suite under console/tests/ (Python and shell).
-# test-guest-ps Run guest/update-agent.ps1 and guest/share-heal.ps1 against a
-#               fake guest (needs pwsh).
+# test-guest-ps Run guest/update-agent.ps1, guest/share-heal.ps1 and
+#               provision/assets/smartmontools.ps1 against a fake guest
+#               (needs pwsh).
 
 CONSOLE_DIR := $(CURDIR)
 
@@ -48,6 +49,7 @@ test:
 	          test_console_guest_secret_path \
 	          test_console_nvme_identity test_console_desk_agent \
 	          test_console_agent_sync test_console_share_heal \
+	          test_console_smartmontools_sync \
 	          test_vm_wake_gate \
 	          test_retro_marker_bridge \
 	          test_windows_guest_apollo test_windows_guest_autounattend \
@@ -84,3 +86,4 @@ test-guest-ps:
 	@command -v $(PWSH) >/dev/null || { echo "test-guest-ps: $(PWSH) not found" >&2; exit 1; }
 	$(PWSH) -NoProfile -File $(CONSOLE_DIR)/tests/test_update_agent.ps1
 	$(PWSH) -NoProfile -File $(CONSOLE_DIR)/tests/test_share_heal.ps1
+	$(PWSH) -NoProfile -File $(CONSOLE_DIR)/tests/test_smartmontools.ps1
