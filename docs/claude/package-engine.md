@@ -114,6 +114,10 @@ migrated in place, images pulled, anything remote. `scripts/idempotence_harness.
 --package <previous> --rollback-from <newer>` measures the part that does come
 back (and lists the files left behind); idempotence does not imply it — a hook
 that writes a file only when missing replays cleanly and restores nothing.
+Its scratch root is never empty: it starts with the etc/group and etc/passwd
+a trixie debootstrap leaves (`scripts/target_base.py`, measured, sources
+cited), because a hook may resolve a group from the target instead of
+guessing a GID (media-manager does, for `render`, whose GID is dynamic).
 
 **An update checks what the release requires, within what the machine can
 know (`packages/requirements.py`).** Only what the release **adds** over the

@@ -31,6 +31,14 @@ console, desk, home-desk, home-manager, home-stock, media-manager); a package
 that needs no files at all declares no install hook, which still passes as
 "nothing to prove".
 
+The scratch root is not empty, though: it starts as what every real target
+already has - the etc/group and etc/passwd a trixie debootstrap leaves
+(target_base.py, which cites where each entry comes from). An install hook
+runs on such a root in production, so a hook that resolves a group there
+instead of guessing a GID must not be failed by the proof. That seed is in
+place before prerequisites and before the first snapshot, so it never counts
+as something the hook wrote.
+
 A failure keeps the scratch root and names it, because "the second run differs"
 is not actionable on its own: the reader needs the two trees to compare. A
 successful run removes its scratch root - this harness runs on every pull
@@ -77,6 +85,7 @@ sys.path.insert(0, str(REPO / "installer"))
 from packages.dependencies import DependencyError, install_order  # noqa: E402
 from packages.manifest import MANIFEST_NAME, ManifestError, load_manifest  # noqa: E402
 from packages.runner import HookError, run_install  # noqa: E402
+from target_base import seed_target_base  # noqa: E402
 
 
 def _describe(path: str) -> str:
@@ -107,6 +116,13 @@ def snapshot(root: str, ignore) -> dict:
                 continue
             entries[rel] = _describe(full)
     return entries
+
+
+def _scratch_root(prefix: str) -> str:
+    """A new scratch root that already looks like a real install target."""
+    root = tempfile.mkdtemp(prefix=prefix)
+    seed_target_base(root)
+    return root
 
 
 def _report(name: str, first: dict, second: dict, root: str) -> str:
@@ -163,7 +179,7 @@ def check_package(package_dir: str, answers=None, hw=None, ignore=(), prereqs=()
 
     answers = {} if answers is None else answers
     hw = {} if hw is None else hw
-    root = tempfile.mkdtemp(prefix="nivuus-idempotence-")
+    root = _scratch_root("nivuus-idempotence-")
 
     try:
         for prereq in ordered:
@@ -242,7 +258,7 @@ def check_rollback(
 
     answers = {} if answers is None else answers
     hw = {} if hw is None else hw
-    root = tempfile.mkdtemp(prefix="nivuus-rollback-")
+    root = _scratch_root("nivuus-rollback-")
     kept = f"\n\nScratch root kept at: {root}"
 
     error = _install_prereqs(previous, prereqs, hw, answers, root)
