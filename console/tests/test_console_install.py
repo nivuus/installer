@@ -224,6 +224,9 @@ with tempfile.TemporaryDirectory() as tmp:
         "etc/systemd/system/nivuus-vm-control.socket",
         "etc/systemd/system/nivuus-vm-control@.service",
         "etc/systemd/system/nivuus-vm-wake.service",
+        "etc/systemd/system/nivuus-guest-agent-sync.service",
+        "etc/systemd/system/nivuus-guest-agent-sync.timer",
+        "etc/systemd/system/nivuus-guest-agent-sync.path",
         "etc/systemd/system/vm-trigger-47984.service.d/no-start-limit.conf",
         "etc/systemd/system/vm-trigger-47989.service.d/no-start-limit.conf",
     ]

@@ -105,6 +105,8 @@ UNITS = [
     "vm-idle-shutdown.service", "vm-idle-shutdown.timer",
     "nivuus-guest-ready.service", "nivuus-guest-ready.timer",
     "nivuus-vm-control.socket", "nivuus-vm-control@.service", "nivuus-vm-wake.service",
+    "nivuus-guest-agent-sync.service", "nivuus-guest-agent-sync.timer",
+    "nivuus-guest-agent-sync.path",
 ]
 
 # The same drop-in serves both wake services; systemd reads it from each
