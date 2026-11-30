@@ -42,7 +42,8 @@ help:
 PYTHON ?= python3
 
 test:
-	@for t in test_console_hardware test_console_resolve test_console_install \
+	@for t in test_console_hardware test_console_hardware_nvme \
+	          test_console_resolve test_console_install \
 	          test_console_host_files test_console_wake_units test_console_activate \
 	          test_console_vm_control_units \
 	          test_console_guest_steps test_console_guest_ready \
@@ -61,7 +62,8 @@ test:
 	          test_windows_guest_fetch_payload test_windows_guest_iso \
 	          test_windows_guest_media test_windows_guest_payload \
 	          test_windows_guest_pinned_installers \
-	          test_windows_guest_production_domain test_windows_guest_provision \
+	          test_windows_guest_production_domain \
+	          test_windows_guest_production_domain_main test_windows_guest_provision \
 	          test_windows_guest_retro_sync test_windows_guest_winrm_exec \
 	          test_retro_sync_bounds; do \
 	    echo "--- $$t"; \
