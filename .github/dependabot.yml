@@ -6,9 +6,23 @@ updates:
       interval: weekly
     commit-message:
       prefix: "ci"
+  # Both pinned files in one entry. test_requirements_pins requires
+  # requirements.txt (CI) and installer/webapp/requirements.txt (the live
+  # image's venv) to pin the same versions. With one entry per directory,
+  # Dependabot opened one pull request per file, and auto-merging the first
+  # broke that invariant on main (pydantic and pyyaml, 2026-11-30).
+  # group-by: dependency-name makes one pull request per dependency that
+  # updates it in every listed directory at once.
   - package-ecosystem: pip
-    directory: "/"
+    directories:
+      - "/"
+      - "/installer/webapp"
     schedule:
       interval: weekly
     commit-message:
       prefix: "chore"
+    groups:
+      pinned-in-both-files:
+        group-by: dependency-name
+        patterns:
+          - "*"

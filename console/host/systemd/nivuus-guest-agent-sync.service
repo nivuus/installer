@@ -1,0 +1,16 @@
+[Unit]
+Description=Bring the Windows guest's desk agent to what desk published (deferred while the guest is off)
+# Started by nivuus-guest-agent-sync.timer (convergence) and
+# nivuus-guest-agent-sync.path (a desk release, delivered at once). No
+# [Install] section: like nivuus-guest-ready.service, only its triggers are
+# armed.
+
+[Service]
+Type=oneshot
+# Run in place: agent_sync.py imports console/desk_agent.py and calls
+# guest/winrm_exec.py from the package tree, which `nivuus update console`
+# replaces as a whole - so the code that runs is always the installed one.
+ExecStart=/usr/bin/python3 /opt/nivuus-packages/console/guest/agent_sync.py
+# update-agent.ps1 can take ~6 min when it rolls back; agent_sync.py bounds
+# the guest call at 15 min itself.
+TimeoutStartSec=20min

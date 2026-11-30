@@ -6,7 +6,7 @@ Bash CLI for the Home Assistant REST + WebSocket API. Covers entity state manage
 
 **CRITICAL**: NEVER edit `.storage/` files directly. Always use the `ha` CLI to modify Home Assistant configuration (dashboards, automations, etc.). Direct file edits can corrupt HA state or be overwritten.
 
-**Config**: `/root/.config/nivuus/ha.conf` (`HA_URL` + `HA_TOKEN`), falls back to env vars or localhost defaults.
+**Config**: `HA_TOKEN` comes from the environment or from `~/.config/nivuus/ha.conf` (`HA_URL` + `HA_TOKEN`, sourced last, so it wins over the environment). The file must belong to the caller with mode 600, or the CLI refuses to run. `HA_URL` defaults to `http://localhost:8123`; the token has **no default** - without one the CLI exits before any request. Never put a token back into `scripts/ha`: it is installed world-readable in `/usr/local/bin`. The token reaches curl as a header file (`-H @<(printf ...)`), never in its argv, which any local user can read in `/proc/<pid>/cmdline`. Test: `scripts/tests/test_ha_cli_token.sh`.
 
 ```bash
 # Entity & state management

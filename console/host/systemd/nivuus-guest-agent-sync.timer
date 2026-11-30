@@ -1,0 +1,9 @@
+[Unit]
+Description=Periodic check that the Windows guest runs the desk agent desk published
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

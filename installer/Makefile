@@ -42,6 +42,13 @@ test-portal:
 	NIVUUS_PROGRESS_DIR=/tmp/nivuus-progress \
 	  python3 $(INSTALLER_DIR)/webapp/main.py
 
+# The wizard's i18n.js/regional.js driven under node (negotiation, fallback,
+# regional proposals). Needs node >= 18; the catalog contract itself is
+# checked by test_webapp_i18n.py in test-packages.
+.PHONY: test-wizard-js
+test-wizard-js:
+	node $(dir $(INSTALLER_DIR))scripts/tests/test_webapp_i18n.mjs
+
 test-vm:
 	@test -n "$(ISO)" || { echo "No ISO found; run 'make build-iso' first"; exit 1; }
 	@test -f $(TARGET_IMG) || truncate -s $(TARGET_SIZE) $(TARGET_IMG)
@@ -97,12 +104,16 @@ test-packages: test-scripts
 	          test_packages_updater test_packages_archive \
 	          test_nivuus_cli test_packages_answers test_packages_fact_record test_self_update \
 	          test_packages_units \
+	          test_install_engine_packages_apply test_install_engine_packages_facts \
+	          test_install_engine_packages_failures test_docker_repo test_docker_daemon_config \
+	          test_common_regional test_webapp_i18n test_requirements_pins \
 	          test_idempotence_harness \
 	          test_install_engine_bootloader test_install_engine_packages \
 	          test_packages_plan_order \
 	          test_webapp_models \
 	          test_common_hardware \
 	          test_install_engine_features \
+	          test_webapp_runner \
 	          test_install_engine_base test_orange_dhcp_options test_wan_orange_lan6 test_nivuus_bios test_hw_blackbox_ups \
 	          test_firewalld_zone test_nivuus_wifi_post; do \
 	    echo "--- $$t"; \
@@ -140,7 +151,7 @@ test-packages: test-scripts
 # cannot mask them. They need nothing, so they run first and always.
 # Shell, so their own loop, as console/Makefile does for test_handle_vm_start.
 test-scripts:
-	@for t in test_hw_blackbox test_net_rps_ecores test_pcie_wifi_link_guard test_orange_dhclient_hooks test_wan_cutover test_wan_orange_check test_ha_cli test_disk_maintenance test_optimize_cpu_thermal; do \
+	@for t in test_hw_blackbox test_net_rps_ecores test_pcie_wifi_link_guard test_orange_dhclient_hooks test_wan_cutover test_wan_orange_check test_ha_cli_token test_disk_maintenance test_optimize_cpu_thermal; do \
 	    echo "--- $$t"; \
 	    bash $(dir $(INSTALLER_DIR))scripts/tests/$$t.sh || exit 1; \
 	done

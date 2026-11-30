@@ -35,8 +35,20 @@ mkdir -p "$STATE_DIR"
 
 reset_state() { echo "0 0 0" > "$STATE_FILE"; }
 
+# The domain state, or nothing when virsh itself failed (libvirtd slow or
+# restarting). A failed query is NOT "not running": read that way it started
+# the VM-off self-heal (ollama on the GPU, every CPU to the host) next to a VM
+# that may be running, and counted a hibernation that never happened.
+VIRSH_ERR="$STATE_DIR/virsh.stderr"
+domstate() { LC_ALL=C virsh domstate "$VM_NAME" 2>"$VIRSH_ERR"; }
+
+STATE_NOW=$(domstate) || {
+    logger -t "$LOG_TAG" "virsh domstate $VM_NAME failed ($(head -n1 "$VIRSH_ERR")): VM state unknown, nothing decided"
+    exit 1
+}
+
 # --- VM not running: nothing to do, keep wake trigger healthy ---
-if ! LC_ALL=C virsh domstate "$VM_NAME" 2>/dev/null | grep -q running; then
+if [ "$STATE_NOW" != running ]; then
     reset_state
     for p in 47984 47989; do
         if ! systemctl is-active --quiet "vm-trigger-$p.socket"; then
@@ -51,8 +63,8 @@ if ! LC_ALL=C virsh domstate "$VM_NAME" 2>/dev/null | grep -q running; then
         docker compose -f /opt/nivuus/ollama/docker-compose.yml --env-file /opt/nivuus/ollama/.env up -d 2>&1 | logger -t "$LOG_TAG"
     fi
     # Self-heal: VM off means the host owns every CPU. The release hook shares a
-    # directory with rebind-host-gpu.sh, which the dispatcher runs in unordered
-    # find(1) order and which has deadlocked before - so re-assert it here.
+    # directory with rebind-host-gpu.sh, which has deadlocked before and can
+    # take the whole release phase down with it - so re-assert it here.
     if [ "$(cat /sys/fs/cgroup/system.slice/cpuset.cpus.effective 2>/dev/null)" \
          != "$(tr -d '\n' < /sys/devices/system/cpu/online)" ]; then
         logger -t "$LOG_TAG" "VM off but host cpuset still restricted - releasing CPUs"
@@ -91,19 +103,36 @@ fi
 # same query. State layout: "<guest_time> <guest_idle> <strikes>".
 #
 # Unknown is NOT idle: if the guest cannot be measured (WinRM down, VM still
-# booting, password file broken) the pass counts as active and says so in the
+# booting, password file missing) the pass counts as active and says so in the
 # journal. Hibernating a guest we cannot see could cut a session.
+#
+# One exception: the guest REFUSED the password. That is a configuration
+# defect that no later pass will cure, so counting it as active would keep the
+# VM up forever. The CPU signal is then left out, the decision rests on the
+# flows and the app activity alone, and the journal names the defect. The
+# prefix is winrm_exec.py's AUTH_PREFIX (test_vm_idle_shutdown.sh reads it
+# from there). Note that the hibernation request below goes through WinRM too
+# and will fail the same way, so such a pass ends in the ACPI shutdown fallback.
+WINRM_AUTH_PREFIX="error: guest rejected the credentials"
 GUEST_CPU_QUERY='$o = Get-CimInstance Win32_PerfRawData_PerfOS_Processor | Where-Object { $_.Name -eq "_Total" }; "$($o.Timestamp_Sys100NS) $($o.PercentProcessorTime)"'
 read PREV_T PREV_IDLE STRIKES < "$STATE_FILE" 2>/dev/null || { PREV_T=0; PREV_IDLE=0; STRIKES=0; }
 
 CPU_PCT=0
 CPU_KNOWN=1
-if ! read -r GUEST_T GUEST_IDLE _ < <(timeout 30 "$WINVM" --ps "$GUEST_CPU_QUERY" 2>/dev/null | tr -d "\r") \
+CPU_REFUSED=0
+WINVM_ERR="$STATE_DIR/winvm.stderr"
+GUEST_SAMPLE_LINE=$(timeout 30 "$WINVM" --ps "$GUEST_CPU_QUERY" 2>"$WINVM_ERR" | tr -d "\r")
+if ! read -r GUEST_T GUEST_IDLE _ <<< "$GUEST_SAMPLE_LINE" \
    || ! [[ "$GUEST_T" =~ ^[0-9]+$ && "$GUEST_IDLE" =~ ^[0-9]+$ ]]; then
     CPU_KNOWN=0
     GUEST_T=0
     GUEST_IDLE=0
-    logger -t "$LOG_TAG" "guest CPU unavailable (winvm failed): counting this pass as active"
+    if [[ "$(head -n1 "$WINVM_ERR" 2>/dev/null)" == "$WINRM_AUTH_PREFIX"* ]]; then
+        CPU_REFUSED=1
+        logger -t "$LOG_TAG" "guest CPU unavailable: WinRM authentication refused by the guest (check the admin password file) - deciding on flows and app activity only"
+    else
+        logger -t "$LOG_TAG" "guest CPU unavailable (winvm failed): counting this pass as active"
+    fi
 elif [ "$PREV_T" -gt 0 ]; then
     if [ "$GUEST_T" -gt "$PREV_T" ] && [ "$GUEST_IDLE" -ge "$PREV_IDLE" ]; then
         CPU_PCT=$(( 100 - (GUEST_IDLE - PREV_IDLE) * 100 / (GUEST_T - PREV_T) ))
@@ -114,8 +143,12 @@ elif [ "$PREV_T" -gt 0 ]; then
 fi
 
 # --- Decide ---
-if [ "$FLOWS" -gt 0 ] || [ "$APP_ACTIVE" -eq 1 ] || [ "$CPU_KNOWN" -eq 0 ] \
-   || [ "$CPU_PCT" -ge "$CPU_ACTIVE_THRESHOLD" ] || [ "$CPU_PCT" -lt 0 ] || [ "$PREV_T" -eq 0 ]; then
+if [ "$FLOWS" -gt 0 ] || [ "$APP_ACTIVE" -eq 1 ]; then
+    STRIKES=0
+elif [ "$CPU_REFUSED" -eq 1 ]; then
+    STRIKES=$((STRIKES + 1))
+elif [ "$CPU_KNOWN" -eq 0 ] || [ "$CPU_PCT" -ge "$CPU_ACTIVE_THRESHOLD" ] \
+   || [ "$CPU_PCT" -lt 0 ] || [ "$PREV_T" -eq 0 ]; then
     STRIKES=0
 else
     STRIKES=$((STRIKES + 1))
@@ -137,12 +170,24 @@ if [ "$STRIKES" -ge "$IDLE_STRIKES_LIMIT" ]; then
     # hibernation file (measured 2026-09-30: 80 s from the request to "shut
     # off"); a 90 s budget left 10 s of margin, and an ACPI shutdown sent to a
     # guest that is still hibernating loses the session.
+    # A failed query is retried at the next tick; LAST_STATE stays empty
+    # until virsh answers.
+    LAST_STATE=""
     for _ in $(seq 1 90); do
         sleep 2
-        if ! LC_ALL=C virsh domstate "$VM_NAME" 2>/dev/null | grep -q running; then
-            HIBERNATED=1; break
+        if LAST_STATE=$(domstate); then
+            [ "$LAST_STATE" != running ] && { HIBERNATED=1; break; }
+        else
+            LAST_STATE=""
         fi
     done
+    if [ "$HIBERNATED" -eq 0 ] && [ -z "$LAST_STATE" ]; then
+        # Unknown is not "still running": an ACPI shutdown sent to a guest
+        # that is hibernating loses the session. Keep the strikes so the next
+        # pass that can read the state decides again.
+        logger -t "$LOG_TAG" "virsh domstate $VM_NAME failed ($(head -n1 "$VIRSH_ERR")) while waiting for the hibernation: outcome unknown, no ACPI fallback, strikes kept"
+        exit 1
+    fi
     if [ "$HIBERNATED" -eq 0 ]; then
         logger -t "$LOG_TAG" "Hibernate did not complete - falling back to ACPI shutdown"
         virsh shutdown --mode acpi "$VM_NAME"
