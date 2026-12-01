@@ -3,16 +3,17 @@
 
     Every window desk serves is its own WebRTC peer connection, opened by
     agent.exe on an ephemeral UDP port of the guest (192.168.3.2). A LAN
-    browser announces its host candidate as an mDNS name the agent cannot
-    resolve, so the agent cannot start the connectivity checks itself: the
-    browser's checks must come IN. With the Windows Firewall on, the network
-    in the Public category and no rule naming agent.exe, every one of them is
-    dropped: ICE stays in "Checking", the client gives up, and since a window
-    only wakes its capture when the client announces it is visible, the page
-    stays black with no error anywhere. Measured on the guest rebuilt
-    2026-11-30 (provision B5): Calculator and Edge launched from desk, four
+    browser normally announces its host candidate as an mDNS name the agent
+    cannot resolve, so the connectivity checks have to come IN from the
+    browser. With the Windows Firewall on, the network in the Public category
+    and no rule naming agent.exe, they are dropped: ICE stays in "Checking",
+    the client gives up, and since a window only wakes its capture when the
+    client announces it is visible, the page stays black with no error
+    anywhere. Observed on the guest rebuilt 2026-11-30 (provision B5): four
     sessions, `ICE state=Checking` then "the client disconnected", zero
-    frames. The hand-configured guest before it let that traffic through.
+    frames, with the firewall on, Public, and no agent rule. The drop and the
+    mDNS candidate are inferred from that configuration (drop logging was
+    off, candidates are not logged), not captured.
 
     Scope: UDP only (the agent's media and file bridge are UDP; its
     signalling is an outbound WebSocket), the program path stage 40 deploys,
@@ -28,6 +29,11 @@
 
 $AgentFirewallRuleName = 'nivuus-desk-agent-udp-in'
 $AgentFirewallRemoteAddress = '192.168.0.0/16'
+# How the address filter may read the scope back. The firewall stores a subnet
+# and Get-NetFirewallAddressFilter is expected to return it in mask form, but
+# that round trip has not been read on a guest yet: both spellings of the SAME
+# subnet are accepted, anything else is refused.
+$AgentFirewallRemoteAddressForms = @('192.168.0.0/16', '192.168.0.0/255.255.0.0')
 
 function Set-AgentFirewallRule {
     param([Parameter(Mandatory = $true)][string]$Program)
@@ -59,7 +65,7 @@ function Assert-AgentFirewallRule {
     $port = $rule | Get-NetFirewallPortFilter
     if ("$($port.Protocol)" -ne 'UDP') { $problems += "Protocol=$($port.Protocol)" }
     $addr = $rule | Get-NetFirewallAddressFilter
-    if ("$($addr.RemoteAddress)" -ne $AgentFirewallRemoteAddress) {
+    if ($AgentFirewallRemoteAddressForms -notcontains "$($addr.RemoteAddress)") {
         $problems += "RemoteAddress=$($addr.RemoteAddress)"
     }
     if ($problems) {

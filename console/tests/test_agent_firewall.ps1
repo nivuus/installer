@@ -72,6 +72,13 @@ Check 'set: program' $r.Program $Program
 Check 'set: remote scope' $r.RemoteAddress '192.168.0.0/16'
 Check 'assert after set: passes' (Throws { Assert-AgentFirewallRule -Program $Program }) ''
 
+# --- the scope read back in mask form is the same subnet -----------------------------
+$Fake.Rules[$AgentFirewallRuleName].RemoteAddress = '192.168.0.0/255.255.0.0'
+Check 'assert: mask form of the same scope passes' (Throws { Assert-AgentFirewallRule -Program $Program }) ''
+$Fake.Rules[$AgentFirewallRuleName].RemoteAddress = '192.168.0.0/255.255.255.0'
+Check 'assert: a narrower mask is refused' `
+    ((Throws { Assert-AgentFirewallRule -Program $Program }) -like '*RemoteAddress=192.168.0.0/255.255.255.0*') $true
+
 # --- rebuild: Set replaces an older rule instead of stacking a duplicate ----------------
 $Fake.Rules[$AgentFirewallRuleName].RemoteAddress = 'Any'
 $Fake.Created = 0; $Fake.Removed = 0
