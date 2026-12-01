@@ -118,6 +118,12 @@ Its scratch root is never empty: it starts with the etc/group and etc/passwd
 a trixie debootstrap leaves (`scripts/target_base.py`, measured, sources
 cited), because a hook may resolve a group from the target instead of
 guessing a GID (media-manager does, for `render`, whose GID is dynamic).
+It also carries the accounts the `apt:` packages of every manifest involved
+create (`APT_ACCOUNTS`, measured per package), since the engine installs
+those before any hook: desk refuses to write coturn's configuration without
+coturn's `turnserver` group, and its release gate failed on 2026-12-01 until
+the harness seeded it. Unprivileged, those groups take the harness's own GID,
+so a hook that gives a file such a group (as root does on a target) can.
 
 **An update checks what the release requires, within what the machine can
 know (`packages/requirements.py`).** Only what the release **adds** over the

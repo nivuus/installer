@@ -1,0 +1,11 @@
+apiVersion: nivuus.dev/v1
+name: apt-account-reader
+version: 1.0.0
+label: "Fixture : hook install requiring an account its apt package creates"
+tier: userspace
+
+apt:
+  - coturn
+
+hooks:
+  install: hooks/install.py

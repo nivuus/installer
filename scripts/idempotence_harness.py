@@ -33,7 +33,9 @@ that needs no files at all declares no install hook, which still passes as
 
 The scratch root is not empty, though: it starts as what every real target
 already has - the etc/group and etc/passwd a trixie debootstrap leaves
-(target_base.py, which cites where each entry comes from). An install hook
+(target_base.py, which cites where each entry comes from), plus the accounts
+the `apt:` packages of every manifest involved create, since the engine
+installs those before any install hook. An install hook
 runs on such a root in production, so a hook that resolves a group there
 instead of guessing a GID must not be failed by the proof. That seed is in
 place before prerequisites and before the first snapshot, so it never counts
@@ -118,10 +120,18 @@ def snapshot(root: str, ignore) -> dict:
     return entries
 
 
-def _scratch_root(prefix: str) -> str:
-    """A new scratch root that already looks like a real install target."""
+def _scratch_root(prefix: str, manifests=()) -> str:
+    """A new scratch root that already looks like a real install target.
+
+    `manifests`: every package this root will receive. Their `apt:` packages
+    are installed before any hook on a real target, so the accounts those
+    create are seeded too (target_base.APT_ACCOUNTS).
+    """
     root = tempfile.mkdtemp(prefix=prefix)
-    seed_target_base(root)
+    # Unprivileged, a hook can only give a file a group the process is in:
+    # the apt-created groups take this process's GID (see seed_target_base).
+    group_gid = None if os.geteuid() == 0 else os.getgid()
+    seed_target_base(root, apt=[name for m in manifests for name in m.apt], group_gid=group_gid)
     return root
 
 
@@ -179,7 +189,7 @@ def check_package(package_dir: str, answers=None, hw=None, ignore=(), prereqs=()
 
     answers = {} if answers is None else answers
     hw = {} if hw is None else hw
-    root = _scratch_root("nivuus-idempotence-")
+    root = _scratch_root("nivuus-idempotence-", ordered)
 
     try:
         for prereq in ordered:
@@ -256,9 +266,14 @@ def check_rollback(
     if not previous.hook_path("install"):
         return 0, f"{previous.name}: no install hook, nothing to prove"
 
+    prereq_manifests, error = _load_prereq_manifests(prereqs)
+    if error:
+        return 2, error
     answers = {} if answers is None else answers
     hw = {} if hw is None else hw
-    root = _scratch_root("nivuus-rollback-")
+    # Seeded with the NEWER version's apt accounts too: the updater installs
+    # them before laying it, and they stay when the previous one is put back.
+    root = _scratch_root("nivuus-rollback-", [*prereq_manifests, previous, newer])
     kept = f"\n\nScratch root kept at: {root}"
 
     error = _install_prereqs(previous, prereqs, hw, answers, root)

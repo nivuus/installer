@@ -1,0 +1,8 @@
+apiVersion: nivuus.dev/v1
+name: apt-account-undeclared
+version: 1.0.0
+label: "Fixture : the same hook, its apt package NOT declared"
+tier: userspace
+
+hooks:
+  install: hooks/install.py

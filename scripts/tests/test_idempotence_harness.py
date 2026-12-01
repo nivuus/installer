@@ -279,6 +279,54 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"{rel} is seeded verbatim", pathlib.Path(path).read_text(), text)
         check(f"{rel} is world-readable, owner-writable", oct(os.stat(path).st_mode & 0o777), "0o644")
 
+# --- the accounts the declared apt packages create are seeded too ---------- #
+# The engine installs a manifest's `apt:` before any install hook, so a hook
+# may require an account its apt package creates (desk: coturn's
+# `turnserver` group). The SAME hook passes when coturn is declared and fails
+# when it is not: the seed follows the manifests, never the hook.
+status, report = check_package(str(FIXTURES / "apt-account-reader"))
+check("a hook needing its apt package's group passes", (status, report), (0, report))
+status, report = check_package(str(FIXTURES / "apt-account-undeclared"))
+check("the same hook without the apt declaration fails", status, 1)
+check("... and the failure names the missing group", "'turnserver'" in report, True)
+
+with tempfile.TemporaryDirectory() as tmp:
+    # Declared by a PREREQUISITE only: still installed before any hook.
+    status, report = check_package(
+        str(FIXTURES / "apt-account-undeclared"),
+        prereqs=(str(FIXTURES / "apt-account-reader"),))
+    check("an apt package declared by a prerequisite is seeded", (status, report), (0, report))
+
+    reader_v2 = versioned(tmp, "v2", "2.0.0", ["app.conf"], name="apt-account-reader")
+    status, report = check_rollback(str(FIXTURES / "apt-account-reader"), reader_v2)
+    check("the rollback proof seeds the apt accounts", (status, report), (0, report))
+
+from target_base import APT_ACCOUNTS  # noqa: E402
+
+with tempfile.TemporaryDirectory() as tmp:
+    seed_target_base(tmp, apt=["coturn", "coturn", "no-such-package"])
+    group = pathlib.Path(tmp, "etc/group").read_text()
+    passwd = pathlib.Path(tmp, "etc/passwd").read_text()
+    check("coturn's group is appended once, after the base", group,
+          GROUP + APT_ACCOUNTS["coturn"]["etc/group"])
+    check("coturn's user is appended once, after the base", passwd,
+          USERS + APT_ACCOUNTS["coturn"]["etc/passwd"])
+    check("turnserver takes the GID measured on the seeded root",
+          _entries(group)["turnserver"][2], "102")
+    gids = [line.split(":")[2] for line in group.splitlines()]
+    check("no GID is taken twice", len(gids), len(set(gids)))
+
+with tempfile.TemporaryDirectory() as tmp:
+    # Unprivileged, the apt-created groups take the process's GID, so a hook
+    # can give a file that group; the base groups keep their measured IDs.
+    seed_target_base(tmp, apt=["coturn"], group_gid=4242)
+    group = _entries(pathlib.Path(tmp, "etc/group").read_text())
+    passwd = _entries(pathlib.Path(tmp, "etc/passwd").read_text())
+    check("group_gid replaces the apt group's GID", group["turnserver"][2], "4242")
+    check("... and its user's primary group", passwd["turnserver"][3], "4242")
+    check("... and its user keeps the measured UID", passwd["turnserver"][2], "101")
+    check("... but never a base group's GID", group["video"][2], "44")
+
 # --- malformed --answers/--hw exit 2, not a raw traceback ------------------ #
 
 with tempfile.TemporaryDirectory() as tmp:
