@@ -33,6 +33,11 @@ Historique des versions et modifications de Nivuus.
   pré-requis manquant est refusé au wizard plutôt qu'en cours d'installation.
 
 ### Corrigé
+- Invité Windows : le provisionnement ouvre au bureau à distance (`desk`) le
+  pare-feu Windows en UDP entrant, pour `agent.exe` seul et depuis
+  192.168.0.0/16. Sans cette règle, toute fenêtre ouverte depuis `desk`
+  restait noire sur un invité reconstruit. L'étape finale vérifie la règle ;
+  version de provisionnement B6.
 - `ha` (CLI Home Assistant) sans `jq` : `automation get/edit/rename/delete/trace`,
   `scene get/edit/delete`, `automation category` et `automation icon` s'arrêtent
   en disant que `jq` est requis, avant toute requête, au lieu de répondre à tort

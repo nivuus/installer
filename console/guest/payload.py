@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MARKER_NAME = "PAYLOAD.id"
-PROVISION_VERSION = "B5"
+PROVISION_VERSION = "B6"
 TARGET_BUILD = "26100"
 
 
@@ -325,6 +325,9 @@ def verify_staged(dest_root: Path) -> None:
         # s'etait creee lors du passage a apps.json.j2.
         "provision/assets/steam-cursor.ps1",
         "provision/assets/apollo-junction.ps1",
+        # Dot-sourced by 40-agent.ps1 and 99-marker.ps1: the agent's inbound
+        # UDP rule. Absent, both stages die on the dot-source.
+        "provision/assets/agent-firewall.ps1",
         # Invoke-Native, dot-sourced by stages 25, 32, 33, 35 and copied by
         # 34: absent, each dies on its first native call.
         "provision/assets/native.ps1",

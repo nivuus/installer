@@ -53,6 +53,11 @@ if ($agentHash -ne $agentConfig.Sha256) {
     throw "agent.exe copied to $agentExe has sha256 $agentHash, but desk published $($agentConfig.Sha256) (desk $($agentConfig.DeskVersion)): the copy was removed and no task is registered"
 }
 Write-Host "desk agent $($agentConfig.DeskVersion), sha256 $agentHash"
+# The agent receives its WebRTC traffic on ephemeral UDP ports, which the
+# Windows Firewall drops by default on this Public network: without this
+# rule every desk window stays black. See provision\assets\agent-firewall.ps1.
+. (Join-Path $PayloadRoot 'provision\assets\agent-firewall.ps1')
+Set-AgentFirewallRule -Program $agentExe
 Copy-Item -Path (Join-Path $PayloadRoot 'provision\assets\run-agent.ps1') `
           -Destination (Join-Path $AgentDir 'run-agent.ps1') -Force
 # The launcher's data: platform URL and enrolment, rendered by the build from

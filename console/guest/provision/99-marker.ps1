@@ -93,6 +93,12 @@ if ($agentExpected) {
     $agentTask = Get-ScheduledTask -TaskName $AgentTaskName -ErrorAction SilentlyContinue
     if (-not $agentTask) { throw "scheduled task $AgentTaskName is not registered" }
     if ($agentTask.State -eq 'Disabled') { throw "scheduled task $AgentTaskName is disabled" }
+
+    # Stage 40 created it; re-read it here, last, so a rule removed or narrowed
+    # since (a hardening pass, a policy) is caught before the guest is declared
+    # ready rather than as a black desk window.
+    . (Join-Path $PayloadRoot 'provision\assets\agent-firewall.ps1')
+    Assert-AgentFirewallRule -Program 'C:\nivuus\agent\agent.exe'
 } else {
     Write-Host 'desk agent not expected (config\agent.psd1: Enabled = $false): its session and scheduled task are not checked'
 }
@@ -147,7 +153,7 @@ Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' 
                     -Name 'NivuusProvision' -ErrorAction SilentlyContinue
 
 $marker = @(
-    "provision_version=B5",
+    "provision_version=B6",
     "completed=$(Get-Date -Format o)",
     "computer=$env:COMPUTERNAME",
     "agent_session=$sid"
