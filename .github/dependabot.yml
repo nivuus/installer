@@ -19,8 +19,16 @@ updates:
       - "/installer/webapp"
     schedule:
       interval: weekly
+    # installer/webapp/requirements.txt is the live image's venv (the portal
+    # and the install engine), so a bump here changes what runs: it must be a
+    # `fix`, the only kind of subject besides feat, perf and refactor that the
+    # shared release workflow releases on. pip's `prefix-development` would
+    # not help: Dependabot classifies a requirements file as development only
+    # when its name contains "dev", which neither file does, so the CI-only
+    # pins of the root file (ruff, pywinrm) release too.
     commit-message:
-      prefix: "chore"
+      prefix: "fix"
+      include: "scope"
     groups:
       pinned-in-both-files:
         group-by: dependency-name
