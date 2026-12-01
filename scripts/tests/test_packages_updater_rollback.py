@@ -61,11 +61,12 @@ class FakeApt:
 
     def __init__(self, fail=None, out=""):
         self.fail, self.out = fail, out
-        self.argvs, self.envs, self.witness_at = [], [], []
+        self.argvs, self.envs, self.witness_at, self.stdins = [], [], [], []
 
     def __call__(self, argv, **kwargs):
         self.argvs.append(list(argv))
         self.envs.append(kwargs.get("env") or {})
+        self.stdins.append(kwargs.get("stdin"))
         self.witness_at.append(len(witness()))
         failed = self.fail is not None and argv[1] == self.fail
         return subprocess.CompletedProcess(argv, 100 if failed else 0,
@@ -252,9 +253,15 @@ try:
     check_eq("every declared name is looked up", asked, [["coturn", "curl", "jq"]])
     check_eq("lists refreshed, then exactly the missing ones installed",
              apt.argvs, [["apt-get", "update"],
-                         ["apt-get", "install", "-y", "coturn", "curl"]])
-    check_eq("apt runs non-interactively",
-             {env.get("DEBIAN_FRONTEND") for env in apt.envs}, {"noninteractive"})
+                         ["apt-get", "install", "-y",
+                          "-o", "Dpkg::Options::=--force-confdef",
+                          "-o", "Dpkg::Options::=--force-confold",
+                          "coturn", "curl"]])
+    # A hook-written conffile (desk's /etc/turnserver.conf) made dpkg stop on
+    # its conffile prompt: no terminal, and the existing file is kept.
+    check_eq("apt runs non-interactively, stdin closed",
+             ({env.get("DEBIAN_FRONTEND") for env in apt.envs}, set(apt.stdins)),
+             ({"noninteractive"}, {subprocess.DEVNULL}))
     check_eq("apt ran before any hook, then the hooks ran",
              (apt.witness_at, hooks_since(mark)[:1]),
              ([mark, mark], ["needy install 1.2.0"]))

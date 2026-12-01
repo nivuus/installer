@@ -136,10 +136,21 @@ def missing_apt(staged: Manifest, query=dpkg_installed) -> list[str]:
     return [name for name in declared if name not in present]
 
 
+# A package's own hook may have laid a file the Debian package ships as a
+# conffile before the package is installed: desk writes /etc/turnserver.conf,
+# coturn's conffile. dpkg then stops on its "created by you or by a script"
+# prompt, which DEBIAN_FRONTEND does not answer: measured in debian:trixie,
+# `apt-get install -y coturn </dev/null` fails with "end of file on stdin at
+# conffile prompt" (exit 100). Keep the file on disk - the hook owns it and
+# rewrites it at the lay anyway - and never let dpkg wait on a terminal.
+APT_DPKG_OPTIONS = ("-o", "Dpkg::Options::=--force-confdef",
+                    "-o", "Dpkg::Options::=--force-confold")
+
+
 def _apt(argv: list[str], run) -> subprocess.CompletedProcess:
     env = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
     return run(argv, capture_output=True, text=True, env=env,
-               timeout=APT_TIMEOUT, check=False)
+               stdin=subprocess.DEVNULL, timeout=APT_TIMEOUT, check=False)
 
 
 def _tail(proc) -> str:
@@ -155,7 +166,7 @@ def install_apt(staged: Manifest, names: list[str], run=subprocess.run) -> None:
     old, and a stale list fails exactly like an unknown name.
     """
     what = f"{staged.name}: release {staged.version}"
-    for argv in (["apt-get", "update"], ["apt-get", "install", "-y", *names]):
+    for argv in (["apt-get", "update"], ["apt-get", "install", "-y", *APT_DPKG_OPTIONS, *names]):
         try:
             proc = _apt(argv, run)
         except (OSError, subprocess.TimeoutExpired) as exc:
