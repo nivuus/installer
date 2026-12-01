@@ -14,7 +14,9 @@ BEFORE anything is written:
      machine must meet what the release requires (requirements.py): its
      required packages installed and healthy, no capability or feature added
      that the machine cannot be shown to have;
-  5. only then swap the directory, replay install and activate, and record
+  5. install the apt packages the release declares and the machine lacks,
+     refusing the release if apt fails;
+  6. only then swap the directory, replay install and activate, and record
      the new version - on success only (lay.py).
 
 A hook that fails after the swap is rolled back: the previous copy, kept
@@ -248,7 +250,7 @@ def _answers_for(manifest: Manifest, record: dict, emit) -> dict:
 
 
 def _check_requirements(staged: list[Manifest], manifests: dict,
-                        current_state: dict, hw: dict, apt_query, emit) -> None:
+                        current_state: dict, hw: dict) -> None:
     """Refuse the batch when the machine does not meet what a release requires."""
     try:
         requirements.check_packages(staged, current_state)
@@ -256,21 +258,27 @@ def _check_requirements(staged: list[Manifest], manifests: dict,
             requirements.check_machine(manifest, manifests[manifest.name], hw)
     except requirements.RequirementError as exc:
         raise UpdateError(str(exc)) from exc
-    for manifest in staged:
-        # apt is lenient at install (a failed apt install is a warning there)
-        # and the update installs nothing: the gap is named, never refused.
+
+
+def _install_apt(order: list[Manifest], apt_query, apt_run, emit) -> None:
+    """Install what each release declares and the machine lacks, before any lay.
+
+    Same contract as the engine's: a manifest's apt list is what its hooks
+    need, so its hooks never run without it. Each release is looked up in
+    turn, so a name an earlier package of the batch pulled in is not
+    installed twice.
+    """
+    for manifest in order:
         try:
-            missing = requirements.missing_apt(
-                manifest, manifests[manifest.name], apt_query)
+            missing = requirements.missing_apt(manifest, apt_query)
+            if not missing:
+                continue
+            emit.info("packages", 0, f"[{manifest.name}] installing declared apt "
+                                     f"package(s): {', '.join(missing)}")
+            requirements.install_apt(manifest, missing,
+                                     apt_run or requirements.subprocess.run)
         except requirements.RequirementError as exc:
-            emit.warn("packages", 0, f"[{manifest.name}] {exc}")
-            continue
-        if missing:
-            emit.warn("packages", 0,
-                      f"[{manifest.name}] release {manifest.version} adds apt "
-                      f"package(s) that are not installed: {', '.join(missing)} "
-                      "- nivuus update installs none, its hooks will run "
-                      "without them")
+            raise UpdateError(str(exc)) from exc
 
 
 def _default_hw() -> dict:
@@ -279,7 +287,8 @@ def _default_hw() -> dict:
 
 
 def update(names=None, fetch=releases.latest_release, hw_detect=_default_hw,
-           emit=None, apt_query=requirements.dpkg_installed) -> list[str]:
+           emit=None, apt_query=requirements.dpkg_installed,
+           apt_run=None) -> list[str]:
     """Lay the latest release of `names`, or of every healthy package behind.
 
     Returns the names laid, in the order they were laid. Raises UpdateError
@@ -334,12 +343,14 @@ def update(names=None, fetch=releases.latest_release, hw_detect=_default_hw,
             # Measured once, before any directory is swapped: a detection
             # failure must refuse the update, not strand a half-laid package.
             hw = hw_detect()
-            _check_requirements(staged, manifests, current_state, hw,
-                                apt_query, emit)
+            _check_requirements(staged, manifests, current_state, hw)
             try:
                 order = install_order(staged)
             except DependencyError as exc:
                 raise UpdateError(str(exc)) from exc
+            # After every refusal above, before the first directory is
+            # swapped: a failed apt install refuses the batch with nothing laid.
+            _install_apt(order, apt_query, apt_run, emit)
             for manifest in order:
                 _, _, answers = prepared[manifest.name]
                 lay(manifest, answers, current_state, hw, emit)

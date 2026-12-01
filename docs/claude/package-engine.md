@@ -126,11 +126,16 @@ console's NVMe leaves `/sys/block` once vfio-pci owns it, and **the selected
 install features are recorded nowhere on the target**. An added capability is
 measured (`detect_capabilities`); an added feature is refused by name, since
 it cannot be verified — a release adding one is blocked until the engine
-records features. `apt:` stays as lenient as at install: packages the release
-adds that dpkg does not have are a warning, never a refusal, and the update
-installs none. Measured on the reference host the same day: `home-manager`
-declares `docker.io` + `docker-compose-v2` (the host runs `docker-ce`) and
-`desk` declares `coturn` (absent) — a strict apt check would have frozen both.
+records features. **`apt:` is installed, as at install time** (since
+2026-12-01): every name the release DECLARES that no installed package
+satisfies — by name or by `Provides`, so console's virtual `qemu-kvm` counts —
+is installed (`apt-get update`, then one `apt-get install` per package) before
+the first directory is swapped, and an apt failure refuses the batch with
+nothing laid. Every declared name is checked, not only what the release adds:
+`desk` was adopted by hand, never went through the engine, and its `coturn`
+(declared since its first manifest) stayed absent through every update while
+its install hook kept writing `/etc/turnserver.conf` for it — the "warn only
+about what is added" rule never saw it, and desk's TURN relay was dead.
 (History: `home-manager` has declared `apt: []` since its PR #11 of 2026-11-30,
 and its manifest test refuses any Docker package name; Docker comes from the
 `docker` feature below.)
