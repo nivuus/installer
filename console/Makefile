@@ -1,7 +1,8 @@
 # Nivuus console package — test target.
 #
 # test          Run every suite under console/tests/ (Python and shell).
-# test-guest-ps Run guest/update-agent.ps1, guest/share-heal.ps1 and
+# test-guest-ps Run guest/update-agent.ps1, guest/share-heal.ps1,
+#               provision/assets/agent-firewall.ps1 and
 #               provision/assets/smartmontools.ps1 against a fake guest,
 #               statically guard native stderr redirections, and check that
 #               Invoke-Python keeps the retro report's text intact (needs pwsh).
@@ -85,5 +86,6 @@ test-guest-ps:
 	$(PWSH) -NoProfile -File $(CONSOLE_DIR)/tests/test_update_agent.ps1
 	$(PWSH) -NoProfile -File $(CONSOLE_DIR)/tests/test_share_heal.ps1
 	$(PWSH) -NoProfile -File $(CONSOLE_DIR)/tests/test_smartmontools.ps1
+	$(PWSH) -NoProfile -File $(CONSOLE_DIR)/tests/test_agent_firewall.ps1
 	$(PWSH) -NoProfile -File $(CONSOLE_DIR)/tests/test_native_stderr.ps1
 	$(PWSH) -NoProfile -File $(CONSOLE_DIR)/tests/test_python_encoding.ps1

@@ -34,6 +34,7 @@ def make_tree(root: pathlib.Path) -> "payload.PayloadSources":
     (root / "provision" / "assets" / "steam-launch.ps1").write_text("# steam-launch\n")
     (root / "provision" / "assets" / "steam-cursor.ps1").write_text("# steam-cursor\n")
     (root / "provision" / "assets" / "apollo-junction.ps1").write_text("# junction\n")
+    (root / "provision" / "assets" / "agent-firewall.ps1").write_text("# agent firewall\n")
     (root / "provision" / "assets" / "native.ps1").write_text("# native\n")
     # Depuis le 2026-08-30 explorer.exe est le shell : le kiosque a laisse la
     # place a deux taches AtLogOn, et la pile Xbox a son propre asset.
@@ -232,7 +233,8 @@ with tempfile.TemporaryDirectory() as tmp:
 # native.ps1: Invoke-Native, dot-sourced by stages 25, 32, 33 and 35.
 for asset in ["run-agent.ps1", "steam-session.ps1", "steam-launch.ps1",
               "steam-cursor.ps1", "apollo-junction.ps1", "retro-status.ps1",
-              "retro-7zr.ps1", "smartmontools.ps1", "native.ps1"]:
+              "retro-7zr.ps1", "smartmontools.ps1", "native.ps1",
+              "agent-firewall.ps1"]:
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
         sources = make_tree(root / "src")
@@ -463,6 +465,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (src / "provision" / "assets" / "retro-status.ps1").write_text("x")
     (src / "provision" / "assets" / "retro-7zr.ps1").write_text("x")
     (src / "provision" / "assets" / "smartmontools.ps1").write_text("x")
+    (src / "provision" / "assets" / "agent-firewall.ps1").write_text("x")
     (src / "assets").mkdir(exist_ok=True)
     (src / "assets" / "wallpaper.png").write_bytes(b"\x89PNG\r\n")
     (src / "probe").mkdir()
