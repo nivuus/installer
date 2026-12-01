@@ -14,6 +14,7 @@ Run: python3 scripts/tests/test_packages_updater_rollback.py
 """
 import json
 import os
+import subprocess
 
 # updater_bench first: it points every NIVUUS_* directory at a scratch root,
 # which `packages` reads when it is imported.
@@ -21,7 +22,7 @@ from updater_bench import (PACKAGES_DIR, check_eq, check_refused, fake,  # isort
                            finish, hw, install_locally, installed_version,
                            publish, witness, written_by_hooks)
 
-from packages import discovery, lay as lay_mod, state  # noqa: E402
+from packages import discovery, lay as lay_mod, requirements, state  # noqa: E402
 from packages.updater import check, update  # noqa: E402
 
 STAMP_DIR = os.environ["NIVUUS_STAMP_DIR"]
@@ -53,6 +54,23 @@ def nothing_set_aside():
 
 def no_apt(names):
     return set()
+
+
+class FakeApt:
+    """subprocess.run for apt-get: records each call, fails the one named."""
+
+    def __init__(self, fail=None, out=""):
+        self.fail, self.out = fail, out
+        self.argvs, self.envs, self.witness_at, self.stdins = [], [], [], []
+
+    def __call__(self, argv, **kwargs):
+        self.argvs.append(list(argv))
+        self.envs.append(kwargs.get("env") or {})
+        self.stdins.append(kwargs.get("stdin"))
+        self.witness_at.append(len(witness()))
+        failed = self.fail is not None and argv[1] == self.fail
+        return subprocess.CompletedProcess(argv, 100 if failed else 0,
+                                           stdout="", stderr=self.out if failed else "")
 
 
 try:
@@ -202,18 +220,22 @@ try:
               state.status(state.load()["needy"])), ("1.0.0", [], "installed"))
 
     # What the installed version already required is not asked again: here
-    # no NVMe is detected and no apt package is installed, the very state of
-    # a console whose disk went to vfio-pci, and the update must go through.
+    # no NVMe is detected, the very state of a console whose disk went to
+    # vfio-pci, and the update must go through.
     publish("needy", "1.1.0", features=["networking"],
             capabilities=["nvme-dedicated", "iommu"], apt=["curl"])
     recorder = Recorder()
+    apt = FakeApt()
     check_eq("a release adding only what the machine has is laid",
-             update(["needy"], emit=recorder, apt_query=no_apt,
+             update(["needy"], emit=recorder, apt_query=no_apt, apt_run=apt,
                     hw_detect=lambda: {"iommu": {"supported": True}}), ["needy"])
     check_eq("and nothing it already declared is complained about",
              recorder.warnings, [])
 
-    # apt is lenient at install, so it is lenient here: named, never refused.
+    # apt: what the release DECLARES and dpkg does not report is installed
+    # before the lay - not only what it adds. curl below is declared by the
+    # installed version too: a package adopted by hand never went through
+    # the engine, and that is how desk's coturn stayed absent for months.
     publish("needy", "1.2.0", features=["networking"],
             capabilities=["nvme-dedicated", "iommu"],
             apt=["curl", "coturn", "jq"])
@@ -223,14 +245,56 @@ try:
         asked.append(sorted(names))
         return {"jq"}
 
-    recorder = Recorder()
-    check_eq("apt packages the release adds do not block it",
+    apt = FakeApt()
+    mark = len(witness())
+    check_eq("a release whose declared apt packages are missing is laid",
              update(["needy"], hw_detect=lambda: {"iommu": {"supported": True}},
-                    emit=recorder, apt_query=only_jq), ["needy"])
-    check_eq("only what the release adds is looked up", asked, [["coturn", "jq"]])
-    check_eq("the one that is not installed is named, the installed one is not",
-             [("coturn" in w, "jq" in w, "curl" in w) for w in recorder.warnings],
-             [(True, False, False)])
+                    apt_query=only_jq, apt_run=apt), ["needy"])
+    check_eq("every declared name is looked up", asked, [["coturn", "curl", "jq"]])
+    check_eq("lists refreshed, then exactly the missing ones installed",
+             apt.argvs, [["apt-get", "update"],
+                         ["apt-get", "install", "-y",
+                          "-o", "Dpkg::Options::=--force-confdef",
+                          "-o", "Dpkg::Options::=--force-confold",
+                          "coturn", "curl"]])
+    # A hook-written conffile (desk's /etc/turnserver.conf) made dpkg stop on
+    # its conffile prompt: no terminal, and the existing file is kept.
+    check_eq("apt runs non-interactively, stdin closed",
+             ({env.get("DEBIAN_FRONTEND") for env in apt.envs}, set(apt.stdins)),
+             ({"noninteractive"}, {subprocess.DEVNULL}))
+    check_eq("apt ran before any hook, then the hooks ran",
+             (apt.witness_at, hooks_since(mark)[:1]),
+             ([mark, mark], ["needy install 1.2.0"]))
+
+    apt = FakeApt()
+    publish("needy", "1.2.1", features=["networking"],
+            capabilities=["nvme-dedicated", "iommu"], apt=["curl", "jq"])
+    check_eq("nothing missing: apt is not run at all",
+             (update(["needy"], hw_detect=lambda: {"iommu": {"supported": True}},
+                     apt_query=lambda names: set(names), apt_run=apt), apt.argvs),
+             (["needy"], []))
+
+    # The lookup: a virtual name counts as installed when an installed
+    # package Provides it (console's qemu-kvm on trixie), a removed package
+    # does not count, and dpkg-query failing is an error, not "nothing".
+    listing = ("qemu-system-x86\tinstalled\tqemu-kvm (= 1:10.0), qemu-system-i386\n"
+               "coturn\tconfig-files\t\n"
+               "curl\tinstalled\t\n"
+               "libc6\tinstalled\t\n")
+
+    def dpkg(out, code=0):
+        return lambda argv, **kw: subprocess.CompletedProcess(argv, code, out, "boom")
+
+    check_eq("dpkg lookup: real and virtual names installed, removed one not",
+             requirements.dpkg_installed(["qemu-kvm", "curl", "coturn", "jq"],
+                                         run=dpkg(listing)), {"qemu-kvm", "curl"})
+    try:
+        requirements.dpkg_installed(["curl"], run=dpkg("", 2))
+        raised = None
+    except OSError as exc:
+        raised = str(exc)
+    check_eq("dpkg lookup: a failing dpkg-query raises, with its exit status",
+             raised, "dpkg-query exited 2: boom")
 
     def no_dpkg(names):
         raise FileNotFoundError(2, "No such file or directory", "dpkg-query")
@@ -238,13 +302,26 @@ try:
     publish("needy", "1.3.0", features=["networking"],
             capabilities=["nvme-dedicated", "iommu"],
             apt=["curl", "coturn", "jq", "socat"])
-    recorder = Recorder()
-    check_eq("a lookup that cannot run does not block the update either",
-             update(["needy"], hw_detect=lambda: {"iommu": {"supported": True}},
-                    emit=recorder, apt_query=no_dpkg), ["needy"])
-    check_eq("but is said, with the package it could not look up",
-             [("socat" in w, "dpkg-query could not say" in w)
-              for w in recorder.warnings], [(True, True)])
+    mark = len(witness())
+    for label, query, run, expected in (
+            ("a lookup that cannot run refuses the release", no_dpkg, FakeApt(),
+             "dpkg-query could not say"),
+            ("a failed apt-get update refuses it", no_apt,
+             FakeApt(fail="update", out="E: Some index files failed to download"),
+             "apt-get update failed (exit 100)\nE: Some index files failed"),
+            ("a failed apt-get install refuses it, with apt's own diagnosis",
+             no_apt,
+             FakeApt(fail="install", out="E: Unable to locate package socat"),
+             "apt-get install failed (exit 100)\nE: Unable to locate package socat")):
+        check_refused(label,
+                      lambda: update(["needy"], apt_query=query, apt_run=run,
+                                     hw_detect=lambda: {"iommu": {"supported": True}}),
+                      expected)
+    check_eq("each refusal came before the swap: nothing replaced, no hook run",
+             (installed_version("needy"), hooks_since(mark),
+              state.status(state.load()["needy"])), ("1.2.1", [], "installed"))
+    publish("needy", "1.2.1", features=["networking"],
+            capabilities=["nvme-dedicated", "iommu"], apt=["curl", "jq"])
 
     # --- a packages directory that cannot be read ---------------------------------------
     real_listdir = discovery.os.listdir

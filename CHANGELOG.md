@@ -38,6 +38,12 @@ Historique des versions et modifications de Nivuus.
   192.168.0.0/16. Sans cette règle, toute fenêtre ouverte depuis `desk`
   restait noire sur un invité reconstruit. L'étape finale vérifie la règle ;
   version de provisionnement B6.
+- `nivuus update` installe les paquets apt que déclare la nouvelle version
+  et qui manquent sur la machine, avant de lancer ses hooks ; un échec d'apt
+  refuse la mise à jour sans rien poser. Jusqu'ici la mise à jour
+  n'installait rien et ne signalait que les paquets ajoutés : `coturn`, déclaré
+  par `desk` depuis sa première version, n'avait jamais été installé et le
+  relais TURN ne fonctionnait pas.
 - `ha` (CLI Home Assistant) sans `jq` : `automation get/edit/rename/delete/trace`,
   `scene get/edit/delete`, `automation category` et `automation icon` s'arrêtent
   en disant que `jq` est requis, avant toute requête, au lieu de répondre à tort
