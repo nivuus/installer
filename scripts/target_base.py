@@ -28,6 +28,17 @@ Deliberately absent: the operator account (uid 1000) the install engine
 creates later with the name the wizard asked for, and etc/shadow/gshadow,
 which no hook reads. Add them here, with their measured source, the day a
 hook needs them.
+
+The packages a manifest declares under `apt:` add accounts of their own, and
+the engine installs them BEFORE any install hook runs (install-engine/steps/
+packages.py::_install_declared_apt; the updater does the same,
+packages/requirements.py). A hook may therefore require such an account -
+desk refuses to write coturn's configuration unless coturn's `turnserver`
+group exists, rather than leave a file coturn's daemon cannot read.
+APT_ACCOUNTS holds, per Debian package, the lines its maintainer scripts
+append, measured by installing it on a trixie root seeded with exactly the
+databases above. A declared package missing from the table adds nothing:
+measure it and add it here the day a hook needs one of its accounts.
 """
 
 from __future__ import annotations
@@ -111,16 +122,69 @@ dhcpcd:x:100:65534:DHCP Client Daemon:/usr/lib/dhcpcd:/bin/false
 
 FILES = {"etc/group": GROUP, "etc/passwd": USERS}
 
+# Lines appended per declared apt package. coturn 4.6.1-2: its postinst runs
+# `addgroup --system turnserver` then `adduser --system --ingroup turnserver
+# turnserver`; installed on a debian:trixie container whose etc/group and
+# etc/passwd were replaced by GROUP and USERS (2026-12-01, adduser 3.152,
+# passwd 1:4.17.4-2), it took GID 102 and UID 101 - the first free system
+# IDs, 100 and 101 being taken in GROUP by `users` and `netdev`.
+APT_ACCOUNTS = {
+    "coturn": {
+        "etc/group": "turnserver:x:102:\n",
+        "etc/passwd": "turnserver:x:101:102:turnserver daemon:/:/bin/false\n",
+    },
+}
 
-def seed_target_base(root: str) -> None:
-    """Write the base account databases under `root`, mode 0644 like Debian's.
+
+def apt_accounts(apt, group_gid=None) -> dict:
+    """{rel path: lines to append} for the declared packages `apt`.
+
+    `group_gid`, when given, replaces the measured GID of every group these
+    packages create (and the primary-group field of their users): see
+    seed_target_base for why an unprivileged harness needs it.
+    """
+    added = {rel: "" for rel in FILES}
+    for package in sorted(set(apt)):
+        for rel in FILES:
+            added[rel] += APT_ACCOUNTS.get(package, {}).get(rel, "")
+    if group_gid is None:
+        return added
+    measured = {line.split(":")[2] for line in added["etc/group"].splitlines()}
+    group_lines = []
+    for line in added["etc/group"].splitlines():
+        fields = line.split(":")
+        fields[2] = str(group_gid)
+        group_lines.append(":".join(fields) + "\n")
+    user_lines = []
+    for line in added["etc/passwd"].splitlines():
+        fields = line.split(":")
+        if fields[3] in measured:
+            fields[3] = str(group_gid)
+        user_lines.append(":".join(fields) + "\n")
+    return {"etc/group": "".join(group_lines), "etc/passwd": "".join(user_lines)}
+
+
+def seed_target_base(root: str, apt=(), group_gid=None) -> None:
+    """Write the account databases under `root`, mode 0644 like Debian's.
+
+    `apt`: the packages the manifests being installed declare. The accounts
+    APT_ACCOUNTS knows for them are appended, in sorted package order, as
+    the engine's apt installation would have left them before any hook.
+
+    `group_gid`: a hook may give a file one of those groups (desk hands
+    turnserver.conf to `turnserver`), which only root can do with a group it
+    is not a member of. Real hooks run as root; the harness runs
+    unprivileged on CI, so it passes its own GID here and the group is
+    resolved by NAME exactly as on a target, with an ID the process may
+    actually give. The base groups above keep their measured IDs.
 
     Never chowned: the harness runs unprivileged on CI, and ownership is not
     what a hook reads from these files.
     """
+    added = apt_accounts(apt, group_gid)
     for rel, text in FILES.items():
         path = os.path.join(root, rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as handle:
-            handle.write(text)
+            handle.write(text + added[rel])
         os.chmod(path, 0o644)
