@@ -89,7 +89,7 @@ jobs:
     name: Guest PowerShell suites
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # pwsh is preinstalled on ubuntu-latest (runner-images Ubuntu 24.04,
       # PowerShell 7.6.x). The target fails, never skips, without it. These
       # suites run the REAL guest scripts (update-agent.ps1, share-heal.ps1,
