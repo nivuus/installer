@@ -417,7 +417,7 @@ check("target device name info type is 2 (GET_TARGET_NAME)",
 # C:\nivuus\state\PROVISION.done porte encore provision_version=B1, du
 # 2026-08-26, alors que le depot etait deja en B3.
 # B5 -> B6 on 2026-12-01: stages 40 and 99 create and verify the agent's inbound UDP firewall rule.
-check("provision version is B6", payload.PROVISION_VERSION, "B6")
+check("provision version is B7", payload.PROVISION_VERSION, "B7")
 # Stage 38 must never fail provisioning (the host's timer retries it), and
 # must run the SAME script the host stages for already provisioned guests.
 _smart = (PROVISION / "38-smartmontools.ps1").read_text(encoding="utf-8")
@@ -968,8 +968,11 @@ check("un controle protege directement l envoi de steam://open/bigpicture a un S
       _idx_bigpicture_uri > 0 and _launch_lines[_idx_bigpicture_uri - 1] == _guard, True)
 check("un dernier controle precede immediatement le lancement final de Steam (mode Big Picture)",
       _idx_final_bigpicture > 0 and _launch_lines[_idx_final_bigpicture - 1] == _guard, True)
+_idx_final_game = line_index(_launch_lines, "elseif ($Mode -eq 'Game') { Start-Process -FilePath $SteamExe")
+check("the same last hold check also covers the Game branch (one game's entry)",
+      _idx_final_game == _idx_final_bigpicture + 1, True)
 check("ce meme dernier controle couvre aussi la branche par defaut (Desktop)",
-      _idx_final_default == _idx_final_bigpicture + 1, True)
+      _idx_final_default == _idx_final_game + 1, True)
 
 # Les lecteurs optiques s emparent des premieres lettres libres et se posent
 # exactement la ou les partages doivent aller : mesure le 2026-08-26, les deux

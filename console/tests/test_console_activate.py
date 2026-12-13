@@ -67,6 +67,8 @@ LINKS = {
         "/etc/systemd/system/nivuus-guest-smartmontools.timer",
     "etc/systemd/system/timers.target.wants/nivuus-guest-requirements.timer":
         "/etc/systemd/system/nivuus-guest-requirements.timer",
+    "etc/systemd/system/timers.target.wants/nivuus-guest-apollo-library.timer":
+        "/etc/systemd/system/nivuus-guest-apollo-library.timer",
 }
 
 failures = []
@@ -138,7 +140,8 @@ with tempfile.TemporaryDirectory() as root:
                  "nivuus-vm-control.socket", "nivuus-guest-agent-sync.timer",
                  "nivuus-guest-agent-sync.path", "nivuus-guest-share-heal.timer",
                  "nivuus-guest-smartmontools.timer",
-                 "nivuus-guest-requirements.timer"):
+                 "nivuus-guest-requirements.timer",
+                 "nivuus-guest-apollo-library.timer"):
         open(os.path.join(units, name), "w").write("[Unit]\n")
 
     bin_dir = os.path.join(root, "stub-bin")
@@ -200,7 +203,8 @@ check("start_now covers exactly the nine armed units",
           "nivuus-guest-agent-sync.path",
           "nivuus-guest-share-heal.timer",
           "nivuus-guest-smartmontools.timer",
-          "nivuus-guest-requirements.timer"]))
+          "nivuus-guest-requirements.timer",
+          "nivuus-guest-apollo-library.timer"]))
 
 with tempfile.TemporaryDirectory() as bin_dir:
     log = stub_systemctl(bin_dir)

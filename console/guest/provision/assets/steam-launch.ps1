@@ -44,7 +44,13 @@
     elle-meme, le steam:// envoye a un Steam deja vivant, et le Start-Process
     final).
 #>
-param([ValidateSet('Desktop', 'BigPicture')][string]$Mode = 'Desktop')
+# Mode Game: one game's Apollo entry (apollo_library.py). Same wait for the
+# display, then $Uri (steam://rungameid/<id>) is handed to steam.exe - to the
+# running instance, or as the command line of a cold start, which is exactly
+# what Steam's own protocol handler does (steam.exe -- "%1"). Big Picture is
+# not opened: quitting the game ends the session (game-session.ps1).
+param([ValidateSet('Desktop', 'BigPicture', 'Game')][string]$Mode = 'Desktop',
+      [string]$Uri = '')
 
 $ErrorActionPreference = 'Continue'
 $SteamExe = 'D:\Steam\steam.exe'
@@ -88,6 +94,12 @@ function Test-SteamHold {
 }
 
 Write-Log "--- lancement demande, Mode=$Mode"
+# Only a steam:// URI is handed on: the entry is generated, but a typo in it
+# must not become a command line for steam.exe.
+if ($Mode -eq 'Game' -and $Uri -notmatch '^steam://rungameid/\d+$') {
+    Write-Log "game URI refused: '$Uri'"
+    return
+}
 
 if (Test-SteamHold) { return }
 
@@ -126,6 +138,7 @@ if (Get-Process -Name 'steam' -ErrorAction SilentlyContinue) {
     # without one Windows 11 opens the "How do you want to open this?" picker
     # behind Big Picture (measured 2026-11-08, OpenWith.exe 8 s after launch).
     if ($Mode -eq 'BigPicture') { Start-Process $SteamExe -ArgumentList '--', 'steam://open/bigpicture' }
+    if ($Mode -eq 'Game') { Start-Process $SteamExe -ArgumentList '--', $Uri; Write-Log "game requested: $Uri" }
     Write-Log 'Steam tournait deja'
     return
 }
@@ -135,5 +148,6 @@ if (-not (Test-Path $SteamExe)) {
 }
 if (Test-SteamHold) { return }
 if ($Mode -eq 'BigPicture') { Start-Process -FilePath $SteamExe -ArgumentList '-bigpicture' }
+elseif ($Mode -eq 'Game') { Start-Process -FilePath $SteamExe -ArgumentList '--', $Uri; Write-Log "game requested: $Uri" }
 else { Start-Process -FilePath $SteamExe }
 Write-Log "Steam demarre ($Mode)"

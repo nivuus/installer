@@ -68,9 +68,11 @@ def _winrm_run(kind: str, script: str, guest_ip: str | None = None,
     if guest_ip:
         env["GUEST_IP"] = guest_ip
     try:
-        proc = subprocess.run([sys.executable, str(WINRM_EXEC), kind, script],
-                              capture_output=True, text=True, env=env,
-                              timeout=timeout)
+        # The script goes on stdin ("-"), never argv: one argv string is
+        # capped at 128 KiB, which a script carrying data exceeds.
+        proc = subprocess.run([sys.executable, str(WINRM_EXEC), kind, "-"],
+                              input=script, capture_output=True, text=True,
+                              env=env, timeout=timeout)
     except subprocess.TimeoutExpired:
         # subprocess.run has killed the client. The command may still run in
         # the guest: the caller decides what to stop there.

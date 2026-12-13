@@ -60,10 +60,15 @@ def render_conf() -> str:
     return _env().get_template("sunshine.conf.j2").render()
 
 
-def render_apps(params: ApolloParams) -> str:
+def render_apps(params: ApolloParams, extra_apps=()) -> str:
+    """apps.json: the two fixed entries, then `extra_apps` verbatim.
+
+    extra_apps is what apollo_library_sync.py adds (one entry per game, plus
+    the owner's own web-UI entries it keeps); the offline build passes none.
+    """
     steam_exe = params.steam_dir.rstrip("\\") + "\\steam.exe"
     return _env().get_template("apps.json.j2").render(
-        steam_exe=steam_exe.replace("\\", "\\\\"))
+        steam_exe=steam_exe.replace("\\", "\\\\"), extra_apps=list(extra_apps))
 
 
 def render_secrets(admin_password: str, ui_username: str,

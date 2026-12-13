@@ -49,6 +49,44 @@
 
 - **`winvm` quoting is solved: use `powershell -EncodedCommand <base64 UTF-16LE>`.** `winvm` joins `$*` into a single cmd string, so nested quotes/`$` in PowerShell one-liners get mangled (`$l=Get-Content` arrives as `=Get-Content`; a `|`-separated `-Pattern` splits into separate commands). Encode instead: `B=$(iconv -f UTF-8 -t UTF-16LE s.ps1 | base64 -w0); winvm "powershell -NoProfile -EncodedCommand $B"`. Budget **~3 min** for anything using `Add-Type` (C# compile over WinRM) — a 2 min timeout kills it mid-compile. Caveat: WinRM runs in **session 0**, where `QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS)` returns **0 paths even mid-stream**, so display-topology probing must run in the interactive session (scheduled task with `/IT`), never over WinRM.
 
+### One Moonlight entry per game: the Apollo library (2026-12-13)
+
+`nivuus-guest-apollo-library.timer` (5 min) runs `console/guest/apollo_library_sync.py`.
+Each pass publishes every installed Steam game whose Steam metadata type is `game`
+(api.steamcmd.net, cached for 30 days in `/var/lib/nivuus/apollo-library/`), plus every
+non-Steam shortcut, the emulated games `retro sync` writes, into `D:\state\apollo\apps.json`.
+The two fixed entries come first, the owner's web-UI entries last and untouched. Things that are not obvious:
+
+- **Launch and exit keep the detached/cmd split.**
+  - `detached` = `steam-launch.ps1 -Mode Game -Uri steam://rungameid/<id>`.
+  - `cmd` = `game-session.ps1`, which only watches the game. For a Steam game it reads
+    `HKCU\...\Steam\Apps\<id>\Running`. For a shortcut it matches the process command line
+    against the launch options. Its exit closes the stream, and Steam stays up.
+- **Reloading.** Every write through `POST /api/apps` kills the running session.
+  `POST /api/apps/close` makes an idle Apollo re-read `apps.json` (`terminate()` calls
+  `refresh`, measured), so the sync writes the file and closes only while `current_app` is
+  empty. A deferred reload persists in `reload-pending`.
+- **Stable identities.** The uuid is uuid5 over `steam:<appid>` or `shortcut:<appid>`.
+  The Moonlight id hashes the name and the cover bytes, so a cover is written once.
+  A console badge goes into the cover's file name (`<key>.<system>-<digest>.png`).
+- **Console badge.** An emulated game's cover carries its console's colour logo in the
+  bottom-left corner, on a dark plate. The logos come from ES-DE `system-logos`, are pinned to
+  one commit, and are fetched as ONE archive: 23 raw files trip gitlab.com's
+  `unauthenticated_traffic_per_ip` (429). They are never vendored, because the repository states
+  no licence and the logos are trademarks. They are rasterised with `rsvg-convert` and cached in
+  `/var/lib/nivuus/apollo-library/badges/`. The key is retro's system id taken from the launch
+  options (`ryujinx.switch` gives `switch`), never the tags, which are display words in the
+  owner's language. PS5 has no ES-DE logo, so its covers get no badge. A logo that only failed
+  to arrive leaves the entry's current cover in place (`render()` falls back to the previous
+  `image-path`), so the Moonlight id changes once, not twice.
+- **`moonlight list` (the CLI) shows the client's cached list, not the server's.**
+  Ask the server instead: `GET https://<guest>:47984/applist` with the paired client
+  certificate from `Moonlight.conf`.
+- **`winrm_exec.py ps -`** reads the script from stdin. A single argv string is capped
+  at 128 KiB (E2BIG), and a covers job carrying icons exceeds it.
+- **Provisioning copied the Apollo scripts ReadOnly** (attribute carried over from the CD-ROM
+  medium). `25-apollo.ps1` now clears it, and the sync clears it on consoles provisioned earlier.
+
 ### Ollama dockerisé + API universelle sécurisée (2026-07-17)
 
 - **ollama tourne en Docker** (`/opt/nivuus/ollama/docker-compose.yml`): conteneur `nivuus-ollama` (host network, bind **127.0.0.1:11434**, GPU via `deploy.resources`, keep_alive=-1, **OLLAMA_CONTEXT_LENGTH=16384 + KV cache q8_0** (les clients /v1 type Qwen Code ne demandent pas de num_ctx → sans ça, défaut 4096 et troncature silencieuse), modèles montés depuis `/usr/share/ollama/.ollama`) + `nivuus-ollama-proxy` (nginx, **:11435 = API universelle compatible OpenAI `/v1`**, auth Bearer; clé dans `/root/.config/nivuus/ollama-api.key` et `.env`, mode 600). Le service systemd `ollama` hôte est **disabled** (binaire conservé). WAN bloqué par les zones firewalld (external/public REJECT), LAN home autorisé.

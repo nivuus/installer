@@ -1,0 +1,39 @@
+[Unit]
+Description=Publish the console's Steam games as Moonlight entries (Apollo apps.json)
+# Started by nivuus-guest-apollo-library.timer. No [Install] section: like
+# nivuus-guest-agent-sync.service, only its trigger is armed.
+
+[Service]
+Type=oneshot
+# Run in place, from the package tree `nivuus update console` replaces.
+ExecStart=/usr/bin/python3 /opt/nivuus-packages/console/guest/apollo_library_sync.py
+# Every WinRM call is bounded by retro_sync_guest.py; writing the covers, the
+# longest one, at 10 min when every cover is downloaded at once.
+TimeoutStartSec=15min
+# Sandbox, same set as nivuus-guest-share-heal.service. apollo_library_sync.py
+# runs as root from the package tree: virsh domstate (AF_UNIX to libvirtd),
+# winrm_exec.py to the guest (pywinrm, AF_INET), HTTPS to Apollo's web
+# manager on the guest network and to api.steamcmd.net (AF_INET/INET6), reads
+# the guest secrets under /var/lib/nivuus/guest/secrets and writes its cache
+# and pending-reload flag under /var/lib/nivuus/apollo-library.
+# Left out on purpose: MemoryDenyWriteExecute (pywinrm's NTLM goes through
+# cffi/cryptography), ProtectHome=yes (virsh as root reads
+# ~/.config/libvirt), CapabilityBoundingSet and SystemCallFilter (not
+# derivable from the scripts).
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native

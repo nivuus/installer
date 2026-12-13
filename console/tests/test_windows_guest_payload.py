@@ -32,6 +32,7 @@ def make_tree(root: pathlib.Path) -> "payload.PayloadSources":
     (root / "provision" / "assets" / "run-agent.ps1").write_text("# run-agent\n")
     (root / "provision" / "assets" / "steam-session.ps1").write_text("# steam-session\n")
     (root / "provision" / "assets" / "steam-launch.ps1").write_text("# steam-launch\n")
+    (root / "provision" / "assets" / "game-session.ps1").write_text("# game-session\n")
     (root / "provision" / "assets" / "steam-cursor.ps1").write_text("# steam-cursor\n")
     (root / "provision" / "assets" / "apollo-junction.ps1").write_text("# junction\n")
     (root / "provision" / "assets" / "agent-firewall.ps1").write_text("# agent firewall\n")
@@ -234,7 +235,7 @@ with tempfile.TemporaryDirectory() as tmp:
 for asset in ["run-agent.ps1", "steam-session.ps1", "steam-launch.ps1",
               "steam-cursor.ps1", "apollo-junction.ps1", "retro-status.ps1",
               "retro-7zr.ps1", "smartmontools.ps1", "native.ps1",
-              "agent-firewall.ps1"]:
+              "agent-firewall.ps1", "game-session.ps1"]:
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
         sources = make_tree(root / "src")
@@ -454,6 +455,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (src / "provision" / "assets" / "run-agent.ps1").write_text("x")
     (src / "provision" / "assets" / "steam-session.ps1").write_text("x")
     (src / "provision" / "assets" / "steam-launch.ps1").write_text("x")
+    (src / "provision" / "assets" / "game-session.ps1").write_text("x")
     (src / "provision" / "assets" / "steam-cursor.ps1").write_text("x")
     (src / "provision" / "assets" / "apollo-junction.ps1").write_text("x")
     (src / "provision" / "assets" / "native.ps1").write_text("x")

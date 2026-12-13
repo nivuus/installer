@@ -82,6 +82,9 @@ WANTS = {
     # Applies what desk declares it needs in the guest (ProjFS) whenever the
     # guest runs (guest/guest_requirements.py).
     "nivuus-guest-requirements.timer": "timers.target.wants",
+    # One Moonlight entry per Steam game, emulated games included
+    # (guest/apollo_library_sync.py).
+    "nivuus-guest-apollo-library.timer": "timers.target.wants",
 }
 
 UNIT_DIR = "etc/systemd/system"

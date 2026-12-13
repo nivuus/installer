@@ -163,7 +163,10 @@ def main() -> int:
         transport="ntlm",
         server_cert_validation="ignore",
     )
-    command = " ".join(sys.argv[2:])
+    # "-" reads the command from stdin: a script carrying data (covers, icons)
+    # outgrows the kernel's 128 KiB cap on ONE argv string (E2BIG, measured
+    # 2026-12-13), and stdin has no such cap.
+    command = sys.stdin.read() if sys.argv[2:] == ["-"] else " ".join(sys.argv[2:])
     # The preamble goes BEFORE the command: set afterwards it would encode
     # nothing, the output being already written. See the docstring.
     try:
