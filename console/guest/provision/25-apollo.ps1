@@ -132,8 +132,12 @@ New-Item -ItemType Directory -Force -Path 'C:\nivuus\apollo' | Out-Null
 # prep-cmd maximize-steam.ps1. Le pourquoi est dans leurs propres en-tetes.
 # steam-cursor.ps1 est dot-source par steam-session.ps1 via $PSScriptRoot : il
 # doit atterrir dans le meme dossier, sans quoi le curseur reste sur Big Picture.
-'steam-session.ps1', 'steam-launch.ps1', 'steam-cursor.ps1' | ForEach-Object {
-    Copy-Item (Join-Path $PayloadRoot "provision\assets\$_") "C:\nivuus\apollo\$_" -Force }
+# The answer medium is a CD-ROM: Copy-Item carries its ReadOnly attribute over,
+# and apollo_library_sync.py, which keeps steam-launch.ps1 and game-session.ps1
+# current from the host, was refused "Access denied" (measured 2026-12-13).
+'steam-session.ps1', 'steam-launch.ps1', 'steam-cursor.ps1', 'game-session.ps1' | ForEach-Object {
+    Copy-Item (Join-Path $PayloadRoot "provision\assets\$_") "C:\nivuus\apollo\$_" -Force
+    Set-ItemProperty -Path "C:\nivuus\apollo\$_" -Name Attributes -Value 'Archive' }
 Remove-Item 'C:\nivuus\apollo\maximize-steam.ps1' -Force -EA SilentlyContinue
 
 # --- Web-manager credentials: seeded only once, so a rebuild keeps whatever

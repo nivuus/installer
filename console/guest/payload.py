@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MARKER_NAME = "PAYLOAD.id"
-PROVISION_VERSION = "B6"
+PROVISION_VERSION = "B7"
 TARGET_BUILD = "26100"
 
 
@@ -320,6 +320,9 @@ def verify_staged(dest_root: Path) -> None:
         "provision/assets/run-agent.ps1",
         "provision/assets/steam-session.ps1",
         "provision/assets/steam-launch.ps1",
+        # Copied by 25-apollo.ps1 under 'Stop': every per-game Apollo entry
+        # tracks it, so absent, stage 25 dies on the Copy-Item.
+        "provision/assets/game-session.ps1",
         # Dot-source par steam-session.ps1 : absent, le masquage du curseur de
         # Big Picture disparait sans un mot - la facon meme dont la dette C4
         # s'etait creee lors du passage a apps.json.j2.

@@ -78,6 +78,15 @@ apt:
   # firewalld, python3-jinja2 and xorriso above: a package carries its own
   # dependencies, so that a standalone install on an ordinary Debian works.
   - python3-winrm
+  # python3-vdf and python3-requests: guest/apollo_library.py parses Steam's
+  # appmanifest_*.acf and binary shortcuts.vdf with `vdf` (ValvePython, the
+  # Debian package of the same name), and apollo_library_guest.py talks to
+  # Apollo's web manager and api.steamcmd.net with `requests`.
+  - python3-vdf
+  - python3-requests
+  # librsvg2-bin: apollo_library_badges.py rasterises the ES-DE console logos
+  # (SVG) with rsvg-convert before the guest draws them on a cover.
+  - librsvg2-bin
   # The anti-detection QEMU is BUILT on the target by
   # host/qemu-anti-detection/build-qemu.sh (the activate phase's 'qemu'
   # step): zhaodice/qemu-anti-detection exists only as a source patch

@@ -1,0 +1,12 @@
+[Unit]
+Description=Publish the console's Steam games as Moonlight entries while it runs
+
+[Timer]
+OnBootSec=3min
+# Games are installed from inside the guest, which tells the host nothing.
+# A pass with nothing new is one WinRM call and writes nothing; a hibernated
+# guest costs one virsh query.
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

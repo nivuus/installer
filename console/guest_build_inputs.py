@@ -40,6 +40,14 @@ BUILD_INPUT_DIRS = ("templates", "provision", "probe", "assets")
 # ISO - silently, which is the whole failure class this mechanism exists to
 # prevent. Adding a module here is a DECISION; make it explicitly.
 BUILD_INPUT_EXCLUDED = {
+    # Host-side timer, after provisioning: publishes the guest's Steam games
+    # as Apollo entries (its two .ps1 travel inline over WinRM).
+    "apollo_library.py": "runs on the host after provisioning, not in the image",
+    "apollo_library_guest.py": "runs on the host after provisioning, not in the image",
+    "apollo_library_meta.py": "runs on the host after provisioning, not in the image",
+    "apollo_library_sync.py": "runs on the host after provisioning, not in the image",
+    "apollo_library_plan.py": "runs on the host after provisioning, not in the image",
+    "apollo_library_badges.py": "runs on the host after provisioning, not in the image",
     # Builds the libvirt domain, not the image. Listing it would force a
     # twenty-minute ISO rebuild every time the XML changes, which is the
     # opposite of what the fingerprint is for.

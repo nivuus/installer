@@ -53,6 +53,12 @@
   machine dont on a retire explorer.exe precisement pour qu'il ne reste rien a
   l'ecran, c'est le seul element d'interface Windows encore visible.
 
+  extra_apps: the one entry per game written by apollo_library_sync.py (one
+  Steam game or non-Steam shortcut each), then any entry the owner added in
+  Apollo's web UI, kept as is. The build renders none: the host timer fills
+  them in once the guest runs. tojson escapes non-ASCII as \uXXXX, which is
+  still the exact same JSON string for Apollo.
+
   Ce commentaire est du Jinja, pas du JSON : il disparait au rendu. La forme
   rendue est exactement celle validee sur le binaire Apollo reel — n y ajouter
   aucune cle inconnue.
@@ -78,6 +84,7 @@
       "detached": ["powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\\nivuus\\apollo\\steam-launch.ps1 -Mode BigPicture"],
       "cmd": "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\\nivuus\\apollo\\steam-session.ps1 -Mode BigPicture",
       "allow-client-commands": false
-    }
+    }{% for app in extra_apps %},
+    {{ app | tojson }}{% endfor %}
   ]
 }

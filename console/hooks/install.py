@@ -123,6 +123,7 @@ UNITS = [
     "nivuus-guest-share-heal.service", "nivuus-guest-share-heal.timer",
     "nivuus-guest-smartmontools.service", "nivuus-guest-smartmontools.timer",
     "nivuus-guest-requirements.service", "nivuus-guest-requirements.timer",
+    "nivuus-guest-apollo-library.service", "nivuus-guest-apollo-library.timer",
 ]
 
 # The same drop-in serves both wake services; systemd reads it from each
