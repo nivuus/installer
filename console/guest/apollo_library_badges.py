@@ -27,6 +27,7 @@ import io
 import os
 import subprocess
 import tarfile
+import time
 from pathlib import Path
 
 import requests
@@ -44,6 +45,8 @@ ES_DE_NAMES = {"gamecube": "gc", "vita": "psvita"}
 # Systems ES-DE has no logo for: not fetched at every pass only to 404.
 NO_LOGO = {"ps5"}
 RASTER_HEIGHT = 160
+# A 429 without a usable Retry-After: wait this long before asking again.
+DEFAULT_BACKOFF_S = 3600
 # Bump whenever apollo-library-covers.ps1 draws the badge differently.
 BADGE_STYLE = "2"
 
@@ -52,9 +55,21 @@ class BadgeError(RuntimeError):
     pass
 
 
+class RateLimited(Exception):
+    def __init__(self, retry_after: int):
+        super().__init__(f"gitlab.com asks to wait {retry_after} s (429)")
+        self.retry_after = retry_after
+
+
 def _fetch_archive() -> bytes:
     resp = requests.get(LOGOS_ARCHIVE, timeout=60,
                         headers={"User-Agent": "nivuus-apollo-library"})
+    if resp.status_code == 429:
+        try:
+            wait = int(resp.headers.get("Retry-After", ""))
+        except ValueError:
+            wait = DEFAULT_BACKOFF_S
+        raise RateLimited(max(wait, 60))
     resp.raise_for_status()
     return resp.content
 
@@ -86,8 +101,9 @@ class Badges:
     cover without a badge that only failed to arrive, or the cover - hence the
     Moonlight id - would change twice instead of once."""
 
-    def __init__(self, cache_dir: Path = CACHE_DIR, fetch=_fetch_archive, rasterise=_rasterise):
-        self.cache_dir, self.fetch, self.rasterise = Path(cache_dir), fetch, rasterise
+    def __init__(self, cache_dir: Path = CACHE_DIR, fetch=_fetch_archive, rasterise=_rasterise,
+                 now=time.time):
+        self.cache_dir, self.fetch, self.rasterise, self.now = Path(cache_dir), fetch, rasterise, now
         self._svg: dict[str, bytes] | None = None
         self._png: dict[str, bytes | None] = {}
         self.failures: dict[str, str] = {}
@@ -95,15 +111,31 @@ class Badges:
     def _archive(self) -> dict[str, bytes] | None:
         if self._svg is None and "archive" not in self.failures:
             path = self.cache_dir / "logos.tar.gz"
+            # A 429 is honoured across passes: the timer runs every 5 min, and
+            # asking again before Retry-After only prolongs the block
+            # (measured 2026-12-13: polled, it stayed refused for an hour).
+            gate = self.cache_dir / "not-before"
             try:
                 if not path.is_file():
-                    blob = self.fetch()
+                    not_before = float(gate.read_text()) if gate.is_file() else 0.0
+                    if self.now() < not_before:
+                        self.failures["archive"] = (
+                            "ES-DE logos: gitlab.com rate-limited this host, next try at "
+                            + time.strftime("%H:%M", time.localtime(not_before)))
+                        return None
+                    try:
+                        blob = self.fetch()
+                    except RateLimited as exc:
+                        gate.parent.mkdir(parents=True, exist_ok=True)
+                        gate.write_text(str(self.now() + exc.retry_after))
+                        raise
+                    gate.unlink(missing_ok=True)
                     path.parent.mkdir(parents=True, exist_ok=True)
                     tmp = path.with_suffix(".tmp")
                     tmp.write_bytes(blob)
                     tmp.replace(path)
                 self._svg = _svgs(path.read_bytes())
-            except (requests.RequestException, OSError, tarfile.TarError) as exc:
+            except (requests.RequestException, OSError, tarfile.TarError, RateLimited) as exc:
                 self.failures["archive"] = f"ES-DE logos unavailable: {exc}"
         return self._svg
 
