@@ -107,7 +107,7 @@ expected_set() {
     local zone p
     {
         for zone in $LAN_ZONES; do
-            for p in $STREAM_PORTS tcp/3389; do echo "$zone $p"; done
+            for p in $STREAM_PORTS tcp/3389 tcp/47990; do echo "$zone $p"; done
         done
         for p in $STREAM_PORTS; do echo "external $p"; done
     } | sort
@@ -132,14 +132,14 @@ if grep -q -- "--zone=(default)" "$SANDBOX/calls"; then
 else
     pass "never addresses the bogus zone '(default)'"
 fi
-RDP_OUTSIDE=$(echo "$ADDED" | grep " tcp/3389$" | grep -vE "^(internal|home) ")
-if [ -z "$RDP_OUTSIDE" ]; then
-    pass "3389 is forwarded only in the LAN zones"
+LAN_ONLY_OUTSIDE=$(echo "$ADDED" | grep -E " tcp/(3389|47990)$" | grep -vE "^(internal|home) ")
+if [ -z "$LAN_ONLY_OUTSIDE" ]; then
+    pass "3389 (RDP) and 47990 (Apollo web manager) are forwarded only in the LAN zones"
 else
-    fail "3389 forwarded outside the LAN: $(echo "$RDP_OUTSIDE" | tr '\n' ' ')"
+    fail "LAN-only port forwarded outside the LAN: $(echo "$LAN_ONLY_OUTSIDE" | tr '\n' ' ')"
 fi
 if [ "$ADDED" = "$(expected_set)" ]; then
-    pass "adds the LAN set (streaming + RDP) and the streaming set on 'external'"
+    pass "adds the LAN set (streaming + RDP + web manager) and the streaming set on 'external'"
 else
     fail "unexpected add set: $(echo "$ADDED" | tr '\n' ' ')"
 fi
