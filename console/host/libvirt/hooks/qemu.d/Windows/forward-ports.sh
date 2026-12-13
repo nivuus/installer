@@ -16,10 +16,12 @@ MANAGED_VM_IP="192.168.3.2"
 # Streaming (Apollo / Moonlight).
 STREAM_TCP_PORTS="47984 47989 48010"
 STREAM_UDP_PORTS="47998 47999 48000"
-# Remote desktop: LAN only, never a zone facing the Internet or guests.
-RDP_TCP_PORTS="3389"
+# LAN only, never a zone facing the Internet or guests: remote desktop, and
+# Apollo's web manager (pairing PIN, applications, logs). The web manager has
+# its own login, but it administers the stream host: it stays off the WAN.
+LAN_ONLY_TCP_PORTS="3389 47990"
 
-# LAN zones: streaming + RDP. The default zone must be one of them:
+# LAN zones: streaming + the LAN-only ports. The default zone must be one of them:
 # handle-vm-start.sh proves the hook ran by listing the DEFAULT zone's
 # forward-ports.
 LAN_ZONES="internal home"
@@ -51,7 +53,7 @@ forward_plan() {
         for port in $STREAM_TCP_PORTS; do echo "$zone tcp $port"; done
         for port in $STREAM_UDP_PORTS; do echo "$zone udp $port"; done
         case " $LAN_ZONES " in
-            *" $zone "*) for port in $RDP_TCP_PORTS; do echo "$zone tcp $port"; done ;;
+            *" $zone "*) for port in $LAN_ONLY_TCP_PORTS; do echo "$zone tcp $port"; done ;;
         esac
     done
 }
