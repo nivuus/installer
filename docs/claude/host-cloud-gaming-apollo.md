@@ -70,7 +70,7 @@ The two fixed entries come first, the owner's web-UI entries last and untouched.
   The Moonlight id hashes the name and the cover bytes, so a cover is written once.
   A console badge goes into the cover's file name (`<key>.<system>-<digest>.png`).
 - **Console badge.** An emulated game's cover carries its console's colour logo in the
-  bottom-left corner, on a dark plate. The logos come from ES-DE `system-logos`, are pinned to
+  bottom-left corner, on an opaque dark plate. The logos come from ES-DE `system-logos`, are pinned to
   one commit, and are fetched as ONE archive: 23 raw files trip gitlab.com's
   `unauthenticated_traffic_per_ip` (429). They are never vendored, because the repository states
   no licence and the logos are trademarks. They are rasterised with `rsvg-convert` and cached in

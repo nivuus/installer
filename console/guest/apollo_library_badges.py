@@ -48,7 +48,7 @@ RASTER_HEIGHT = 160
 # A 429 without a usable Retry-After: wait this long before asking again.
 DEFAULT_BACKOFF_S = 3600
 # Bump whenever apollo-library-covers.ps1 draws the badge differently.
-BADGE_STYLE = "2"
+BADGE_STYLE = "3"
 
 
 class BadgeError(RuntimeError):
