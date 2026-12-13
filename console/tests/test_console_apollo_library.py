@@ -138,7 +138,7 @@ with tempfile.TemporaryDirectory() as d:
     check("...and the entry keeps the cover it had", entry.get("image-path"), "D:\\old.png")
     inv["users"][0]["grid"] = []
     check("no cover, no badge (nothing to draw it on)", plan.collect_games(inv, None, badges)[0].badge, "")
-check("BADGE_STYLE pinned (bump it with the drawing in the .ps1)", BADGE_STYLE, "2")
+check("BADGE_STYLE pinned (bump it with the drawing in the .ps1)", BADGE_STYLE, "3")
 
 # --- Identities: pinned values. Changing either orphans every client shortcut.
 fixed = json.loads(apollo.render_apps(apollo.ApolloParams()))["apps"]

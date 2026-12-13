@@ -17,7 +17,7 @@
 
     An emulated game's job also carries `badge`, a base64 PNG (the console's
     colour logo, apollo_library_badges.py): it is drawn in the bottom-left
-    corner on a dark rounded plate. The badge's digest is part of `dest` (apollo_library.py),
+    corner on an opaque dark rounded plate. The badge's digest is part of `dest` (apollo_library.py),
     so a cover with a new badge is a NEW file; the variant it supersedes - same
     game key, other name - is removed. A game merely absent from this pass
     keeps its cover: only a superseded variant of a game still listed goes.
@@ -38,7 +38,7 @@ $result = @{}
 function Add-Badge($G, [int]$W, [int]$H, [string]$BadgeB64) {
     $stream = New-Object IO.MemoryStream (, [Convert]::FromBase64String($BadgeB64))
     $logo = [System.Drawing.Image]::FromStream($stream)
-    $brush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(205, 14, 14, 18))
+    $brush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 14, 14, 18))
     $plate = New-Object System.Drawing.Drawing2D.GraphicsPath
     try {
         # A wordmark: as tall as 6.5 % of the cover, never wider than half of it.
