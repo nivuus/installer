@@ -154,7 +154,8 @@ with tempfile.TemporaryDirectory() as d:
         return {"status": "success", "data": {appid: {"common": {"type": "Game"}}}}
     clock = [1000.0]
     cache = meta_mod.MetaCache(f"{d}/m.json", fetch=fetch, now=lambda: clock[0])
-    cache.get("7"); cache.get("7")
+    cache.get("7")
+    cache.get("7")
     check("cached answer reused", calls, ["7"])
     check("no answer at all -> None, reason kept", (cache.get("down"), "down" in cache.failures),
           (None, True))
@@ -178,7 +179,9 @@ class FakeLib:
     def inventory(self): return self.inv
     def covers(self, jobs): return {j["dest"]: "made" for j in jobs}
     def read_apps(self): return self.apps_json
-    def write_apps(self, text): self.writes.append(text); self.apps_json = text
+    def write_apps(self, text):
+        self.writes.append(text)
+        self.apps_json = text
 
 
 class FakeApi:

@@ -132,7 +132,7 @@ _RETRO_TARGET = re.compile(r"^([a-z0-9]+)\.([a-z0-9]+)(?:\s|$)")
 def shortcut_system(entry: dict) -> str | None:
     """The system id of an emulated game ("saturn", "switch"), else None.
 
-    Read from the launch options, never from the "Rétro"/system tags: those
+    Read from the launch options, never from the owner/system tags: those
     are display words in the owner's language, the id is retro's own key."""
     m = _RETRO_TARGET.match((entry.get("launchoptions") or "").strip())
     return m.group(2) if m else None
