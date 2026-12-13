@@ -102,6 +102,25 @@ with tempfile.TemporaryDirectory() as d:
     offline = Badges(pathlib.Path(d) / "empty", fetch=down)
     check("unreachable: no badge, and it IS a failure", (offline.tag("snes"), offline.failed("snes")),
           ("", True))
+    from apollo_library_badges import RateLimited
+    clock, asked = [1000.0], []
+
+    def limited():
+        asked.append(clock[0])
+        raise RateLimited(600)
+    gated = pathlib.Path(d) / "gated"
+    first = Badges(gated, fetch=limited, now=lambda: clock[0])
+    check("429: no badge, a failure, asked once",
+          (first.tag("snes"), first.failed("snes"), len(asked)), ("", True, 1))
+    clock[0] += 300
+    still = Badges(gated, fetch=limited, now=lambda: clock[0])
+    check("before Retry-After: gitlab.com is not asked again",
+          (still.tag("snes"), len(asked), "next try" in still.failures.get("archive", "")), ("", 1, True))
+    clock[0] += 301
+    after = Badges(gated, fetch=lambda: logo_archive(["snes"]), rasterise=lambda svg: b"PNG" + svg,
+                   now=lambda: clock[0])
+    check("after Retry-After: fetched, gate cleared",
+          (after.tag("snes") != "", (gated / "not-before").exists()), (True, False))
     badged = __import__("dataclasses").replace(g, badge=tag)
     check("the badge is in the cover's file name",
           lib.cover_path(badged), rf"{lib.COVERS_DIR}\shortcut-2933335047.{tag}.png")

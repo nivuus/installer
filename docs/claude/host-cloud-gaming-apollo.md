@@ -79,6 +79,15 @@ The two fixed entries come first, the owner's web-UI entries last and untouched.
   owner's language. PS5 has no ES-DE logo, so its covers get no badge. A logo that only failed
   to arrive leaves the entry's current cover in place (`render()` falls back to the previous
   `image-path`), so the Moonlight id changes once, not twice.
+- **`current_app` in `GET /api/apps` is a cached value, not a liveness check**
+  (`get_running_app_uuid()`). Only `proc_t::running()` notices that an app ended, then
+  terminates it and re-reads `apps.json`. It runs from the stream loop every 150 ms, which
+  is why quitting a game closes a live session, and from a paired client's `/serverinfo`.
+  An app launched through the API with no client stays "current" until a client polls.
+  That is harmless: opening Moonlight is the poll, and it reloads the list at the same time.
+  Measured 2026-12-13: WorldBox and Pac-Man (NES), launch, then quit, then the session ended.
+- **ES-DE logos honour a 429**: the `Retry-After` is kept in `badges/<commit>/not-before`
+  across passes. Polling gitlab.com while blocked kept this host refused for an hour.
 - **`moonlight list` (the CLI) shows the client's cached list, not the server's.**
   Ask the server instead: `GET https://<guest>:47984/applist` with the paired client
   certificate from `Moonlight.conf`.
