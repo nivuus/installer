@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MARKER_NAME = "PAYLOAD.id"
-PROVISION_VERSION = "B8"
+PROVISION_VERSION = "B9"
 TARGET_BUILD = "26100"
 
 

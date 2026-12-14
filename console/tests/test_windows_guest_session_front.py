@@ -106,6 +106,17 @@ check("a running Steam is put in Big Picture before the game is requested",
 check("the Big Picture request is handed over before the game's",
       "'steam://open/bigpicture' -Wait" in game, True)
 
+debloat = (PROVISION / "45-debloat.ps1").read_text(encoding="utf-8")
+for proto in ("ms-gamebar", "ms-gamebarservices", "ms-gamingoverlay"):
+    check(f"{proto} is answered on purpose, so a pad connect asks nothing",
+          proto in debloat, True)
+check("the Game Bar links run a program that opens no window",
+      "systray.exe" in debloat and "'NoOpenWith'" in debloat, True)
+check("the handlers are machine-wide, not tied to one profile",
+      "HKLM:\\SOFTWARE\\Classes\\$proto" in debloat, True)
+check("an existing handler key is never recreated with New-Item -Force",
+      'if (-not (Test-Path "$key\\shell\\open\\command"))' in debloat, True)
+
 if failures:
     print("\n".join(failures))
     sys.exit(1)
