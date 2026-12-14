@@ -417,7 +417,7 @@ check("target device name info type is 2 (GET_TARGET_NAME)",
 # C:\nivuus\state\PROVISION.done porte encore provision_version=B1, du
 # 2026-08-26, alors que le depot etait deja en B3.
 # B5 -> B6 on 2026-12-01: stages 40 and 99 create and verify the agent's inbound UDP firewall rule.
-check("provision version is B8", payload.PROVISION_VERSION, "B8")
+check("provision version is B9", payload.PROVISION_VERSION, "B9")
 # Stage 38 must never fail provisioning (the host's timer retries it), and
 # must run the SAME script the host stages for already provisioned guests.
 _smart = (PROVISION / "38-smartmontools.ps1").read_text(encoding="utf-8")

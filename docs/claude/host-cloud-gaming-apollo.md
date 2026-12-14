@@ -117,9 +117,12 @@ Three measured causes of "the game goes back to the desktop", all in one Spyro s
 - **A per-game entry opens Big Picture under the game** (`steam-launch.ps1 -Mode Game`):
   `-bigpicture -- <uri>` on a cold start, `steam://open/bigpicture` then the URI on a running
   Steam. Both measured on the guest.
-- **"Pick an app" (OpenWith.exe) opened 0.2 s after Apollo plugged its virtual X360 pad.**
-  `ms-gamingoverlay` has no handler on LTSC. `HKCU\Software\Microsoft\GameBar\UseNexusForGameBarEnabled=0`
-  was set by hand on the guest as a TEST; not in provisioning until a session proves it.
+- **"Pick an app" (OpenWith.exe) opened 80 ms after Apollo plugged its virtual X360 pad.**
+  Windows opens the Game Bar on every Xbox pad connect, and LTSC has none. GameDVR off and
+  `UseNexusForGameBarEnabled=0` changed nothing (measured). Stage 45 now registers
+  `ms-gamebar`, `ms-gamebarservices` and `ms-gamingoverlay` under `HKLM\SOFTWARE\Classes`
+  with `systray.exe` (exits at once, no window) and `NoOpenWith`. Tested in session 1:
+  launching both links opened nothing.
 
 **Steam's language** cannot be set through `HKCU\...\Valve\Steam\Language` (Steam writes
 `english` back at start, measured). `steam.exe -language <name>` sets it and it persists.

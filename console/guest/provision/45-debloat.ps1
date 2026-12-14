@@ -40,6 +40,27 @@ $dvr = (Get-ItemProperty 'HKCU:\System\GameConfigStore').GameDVR_Enabled
 if ($dvr -ne 0) { throw "GameDVR is still enabled (got '$dvr')" }
 Write-Host 'GameDVR disabled (it was a second capture competing with Apollo)'
 
+# Windows opens the Game Bar as soon as an Xbox pad connects, and Apollo plugs a
+# virtual X360 pad 0.1 s into every stream. LTSC ships no Game Bar, so Windows
+# asked "Pick an app" for its link instead, over the game (measured 2026-12-14:
+# OpenWith.exe 80 ms after "Gamepad 0 will be Xbox 360 controller", twice; with
+# GameDVR already off and UseNexusForGameBarEnabled=0 tried without effect).
+# These three links are declared on purpose to do nothing: systray.exe exits at
+# once and opens no window. Installing the Game Bar instead would put its
+# overlay on the Guide button, which Steam Big Picture already owns.
+foreach ($proto in 'ms-gamebar', 'ms-gamebarservices', 'ms-gamingoverlay') {
+    $key = "HKLM:\SOFTWARE\Classes\$proto"
+    if (-not (Test-Path "$key\shell\open\command")) {
+        New-Item -Path "$key\shell\open\command" -Force | Out-Null
+    }
+    Set-ItemProperty -Path $key -Name '(default)' -Value "URL:$proto"
+    Set-ItemProperty -Path $key -Name 'URL Protocol' -Value ''
+    Set-ItemProperty -Path $key -Name 'NoOpenWith' -Value ''
+    Set-ItemProperty -Path "$key\shell\open\command" -Name '(default)' `
+                     -Value "$env:SystemRoot\System32\systray.exe"
+}
+Write-Host 'Game Bar links answered by a no-op (no "Pick an app" when a pad connects)'
+
 # WSearch is the one that would hurt most now: it indexes the virtiofs shares
 # added in stage 35 - Games and Downloads, potentially terabytes - across a
 # network filesystem. The others are simply useless here.
