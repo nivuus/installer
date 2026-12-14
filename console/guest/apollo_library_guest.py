@@ -32,7 +32,8 @@ STEAM_ROOT = r"D:\Steam"
 # The guest scripts the generated entries call. Provisioning (25-apollo.ps1)
 # copies the same files; the sync keeps them current too, so a console
 # provisioned before this feature gets them from `nivuus update console` alone.
-GUEST_SCRIPTS = ("steam-launch.ps1", "game-session.ps1")
+# steam-language.ps1 is dot-sourced by steam-launch.ps1 from the same folder.
+GUEST_SCRIPTS = ("steam-launch.ps1", "steam-language.ps1", "game-session.ps1")
 GUEST_SCRIPT_DIR = r"C:\nivuus\apollo"
 COVERS_TIMEOUT_S = 600
 # winrm_exec.py's exit status for "cannot reach guest" (its module docstring).

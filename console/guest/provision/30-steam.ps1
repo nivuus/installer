@@ -99,6 +99,7 @@ Write-Host 'explorer.exe is the session shell (UWP activation works, Xbox sign-i
 New-Item -ItemType Directory -Force -Path $NivuusDir | Out-Null
 $principal = New-ScheduledTaskPrincipal -UserId 'Administrator' `
     -LogonType Interactive -RunLevel Highest
+. (Join-Path $PayloadRoot 'provision\assets\session-task.ps1')
 
 $sessionTasks = @(
     @{ Name = 'desktop-chrome'; Asset = 'desktop-chrome.ps1'
@@ -118,9 +119,8 @@ foreach ($t in $sessionTasks) {
     Copy-Item -Path (Join-Path $PayloadRoot "provision\assets\$($t.Asset)") `
               -Destination $dest -Force
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User 'Administrator'
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument (
-        "-WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File $dest"
-    )
+    # No window in the streamed session: see provision\assets\session-task.ps1.
+    $action = New-SessionTaskAction -Script $dest
     # UN jeu de reglages PAR tache, et la duree maximale passe par le
     # PARAMETRE du cmdlet - jamais par la propriete. MESURE le 2026-09-04 sur
     # l invite : ExecutionTimeLimit est une String qui porte une duree

@@ -62,9 +62,11 @@ Copy-Item -Path (Join-Path $PayloadRoot 'provision\assets\gaming-services.ps1') 
 $logonTrigger = New-ScheduledTaskTrigger -AtLogOn -User 'Administrator'
 $logonTrigger.Delay = 'PT2M'
 $dailyTrigger = New-ScheduledTaskTrigger -Daily -At '04:00'
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument (
-    "-WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File $Script -Run"
-)
+# No window in the streamed session: the daily 04:00 run is caught up
+# (StartWhenAvailable) when a hibernated console wakes - often for a game.
+# See provision\assets\session-task.ps1.
+. (Join-Path $PayloadRoot 'provision\assets\session-task.ps1')
+$action = New-SessionTaskAction -Script $Script -Arguments '-Run'
 # Interactive, comme l agent de l etape 40 : la tache ne porte aucun mot de
 # passe, et l ouverture de session automatique permanente garantit que
 # l utilisateur present est Administrator.
