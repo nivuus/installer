@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MARKER_NAME = "PAYLOAD.id"
-PROVISION_VERSION = "B7"
+PROVISION_VERSION = "B8"
 TARGET_BUILD = "26100"
 
 
@@ -320,6 +320,8 @@ def verify_staged(dest_root: Path) -> None:
         "provision/assets/run-agent.ps1",
         "provision/assets/steam-session.ps1",
         "provision/assets/steam-launch.ps1",
+        # Dot-sourced by steam-launch.ps1: absent, every Steam start dies on it.
+        "provision/assets/steam-language.ps1",
         # Copied by 25-apollo.ps1 under 'Stop': every per-game Apollo entry
         # tracks it, so absent, stage 25 dies on the Copy-Item.
         "provision/assets/game-session.ps1",
@@ -331,6 +333,9 @@ def verify_staged(dest_root: Path) -> None:
         # Dot-sourced by 40-agent.ps1 and 99-marker.ps1: the agent's inbound
         # UDP rule. Absent, both stages die on the dot-source.
         "provision/assets/agent-firewall.ps1",
+        # Dot-sourced by stages 30, 34 and 40: the windowless action of their
+        # session tasks. Absent, all three die on the dot-source.
+        "provision/assets/session-task.ps1",
         # Invoke-Native, dot-sourced by stages 25, 32, 33, 35 and copied by
         # 34: absent, each dies on its first native call.
         "provision/assets/native.ps1",

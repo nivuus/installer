@@ -156,7 +156,7 @@ check("... et le dit lisiblement quand la tache est absente",
 # Le script du rafraichissement tourne longtemps apres que l ISO de charge
 # utile a disparu : il est lance depuis C:, jamais depuis $PayloadRoot.
 check("34 lance la tache depuis C:, pas depuis la charge utile",
-      "-File $Script -Run" in _gaming_code and "$PayloadRoot" not in
+      "New-SessionTaskAction -Script $Script -Arguments '-Run'" in _gaming_code and "$PayloadRoot" not in
       _gaming_code[_i_task:_i_task + 400], True)
 check("34 copie le script sur C: avant de l enregistrer",
       _gaming_code.find("Copy-Item") < _i_task, True)
@@ -417,7 +417,7 @@ check("target device name info type is 2 (GET_TARGET_NAME)",
 # C:\nivuus\state\PROVISION.done porte encore provision_version=B1, du
 # 2026-08-26, alors que le depot etait deja en B3.
 # B5 -> B6 on 2026-12-01: stages 40 and 99 create and verify the agent's inbound UDP firewall rule.
-check("provision version is B7", payload.PROVISION_VERSION, "B7")
+check("provision version is B8", payload.PROVISION_VERSION, "B8")
 # Stage 38 must never fail provisioning (the host's timer retries it), and
 # must run the SAME script the host stages for already provisioned guests.
 _smart = (PROVISION / "38-smartmontools.ps1").read_text(encoding="utf-8")
@@ -790,7 +790,7 @@ check("steam-cursor.ps1 existe", _cursor_path.is_file(), True)
 # Il est dot-source par $PSScriptRoot : il doit atterrir dans C:\nivuus\apollo a
 # cote de steam-session.ps1, pas rester sur le media de reponses.
 check("25-apollo.ps1 copie steam-cursor.ps1 a cote de steam-session.ps1",
-      "'steam-session.ps1', 'steam-launch.ps1', 'steam-cursor.ps1'"
+      "'steam-session.ps1', 'steam-launch.ps1', 'steam-language.ps1', 'steam-cursor.ps1'"
       in apollo_stage, True)
 _cursor = _cursor_path.read_text(encoding="utf-8")
 _cursor_body = code_only(_cursor)
@@ -968,11 +968,16 @@ check("un controle protege directement l envoi de steam://open/bigpicture a un S
       _idx_bigpicture_uri > 0 and _launch_lines[_idx_bigpicture_uri - 1] == _guard, True)
 check("un dernier controle precede immediatement le lancement final de Steam (mode Big Picture)",
       _idx_final_bigpicture > 0 and _launch_lines[_idx_final_bigpicture - 1] == _guard, True)
-_idx_final_game = line_index(_launch_lines, "elseif ($Mode -eq 'Game') { Start-Process -FilePath $SteamExe")
+_idx_final_game = line_index(_launch_lines, "elseif ($Mode -eq 'Game') {", _idx_final_bigpicture)
 check("the same last hold check also covers the Game branch (one game's entry)",
       _idx_final_game == _idx_final_bigpicture + 1, True)
+# The Game branch spans several lines since Big Picture opens under the game
+# (2026-12-14): the default branch is the else of the SAME chain - right after
+# the Game block's closing brace, with no other test in between.
 check("ce meme dernier controle couvre aussi la branche par defaut (Desktop)",
-      _idx_final_default == _idx_final_game + 1, True)
+      _idx_final_game < _idx_final_default
+      and not any(ln.startswith(("if ", "if(")) for ln in
+                  _launch_lines[_idx_final_game + 1:_idx_final_default]), True)
 
 # Les lecteurs optiques s emparent des premieres lettres libres et se posent
 # exactement la ou les partages doivent aller : mesure le 2026-08-26, les deux

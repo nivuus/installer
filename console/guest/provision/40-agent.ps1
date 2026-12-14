@@ -84,9 +84,9 @@ if ($existing -and $existing.State -eq 'Running') {
 Get-Process -Name 'agent' -ErrorAction SilentlyContinue |
     Stop-Process -Force -ErrorAction SilentlyContinue
 
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument (
-    "-WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File $(Join-Path $AgentDir 'run-agent.ps1')"
-)
+# No window in the streamed session: see provision\assets\session-task.ps1.
+. (Join-Path $PayloadRoot 'provision\assets\session-task.ps1')
+$action = New-SessionTaskAction -Script (Join-Path $AgentDir 'run-agent.ps1')
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User 'Administrator'
 $principal = New-ScheduledTaskPrincipal -UserId 'Administrator' `
     -LogonType Interactive -RunLevel Highest

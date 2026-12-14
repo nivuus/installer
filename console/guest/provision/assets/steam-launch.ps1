@@ -47,8 +47,15 @@
 # Mode Game: one game's Apollo entry (apollo_library.py). Same wait for the
 # display, then $Uri (steam://rungameid/<id>) is handed to steam.exe - to the
 # running instance, or as the command line of a cold start, which is exactly
-# what Steam's own protocol handler does (steam.exe -- "%1"). Big Picture is
-# not opened: quitting the game ends the session (game-session.ps1).
+# what Steam's own protocol handler does (steam.exe -- "%1").
+# BIG PICTURE IS OPENED UNDER THE GAME, on both paths. Without it a cold start
+# brings up the desktop client, so the stream shows the Windows desktop and
+# the desktop Steam window whenever the game is not in front - the owner saw
+# "back to the desktop" three times in one Spyro session (2026-12-14).
+# Measured that day on the guest: `steam.exe -bigpicture -- steam://rungameid/
+# 996580` logs "forcing gamepadui via -bigpicture", then runs the URI, and the
+# game opens over "Steam Big Picture Mode". Quitting the game still ends the
+# session (game-session.ps1).
 param([ValidateSet('Desktop', 'BigPicture', 'Game')][string]$Mode = 'Desktop',
       [string]$Uri = '')
 
@@ -92,6 +99,10 @@ function Test-SteamHold {
     Write-Log ("steam.hold perime depuis {0:N0} s (>= {1} s) - ignore" -f $age.TotalSeconds, $HoldMaxAgeSeconds)
     return $false
 }
+
+# Steam's language on a new Windows install: see steam-language.ps1, which
+# lives next to this script (25-apollo.ps1 and the library sync copy both).
+. (Join-Path $PSScriptRoot 'steam-language.ps1')
 
 Write-Log "--- lancement demande, Mode=$Mode"
 # Only a steam:// URI is handed on: the entry is generated, but a typo in it
@@ -138,7 +149,13 @@ if (Get-Process -Name 'steam' -ErrorAction SilentlyContinue) {
     # without one Windows 11 opens the "How do you want to open this?" picker
     # behind Big Picture (measured 2026-11-08, OpenWith.exe 8 s after launch).
     if ($Mode -eq 'BigPicture') { Start-Process $SteamExe -ArgumentList '--', 'steam://open/bigpicture' }
-    if ($Mode -eq 'Game') { Start-Process $SteamExe -ArgumentList '--', $Uri; Write-Log "game requested: $Uri" }
+    if ($Mode -eq 'Game') {
+        # Big Picture first, then the game over it: each URI is its own
+        # steam.exe call, handed to the running instance in that order.
+        Start-Process $SteamExe -ArgumentList '--', 'steam://open/bigpicture' -Wait
+        Start-Process $SteamExe -ArgumentList '--', $Uri
+        Write-Log "game requested over Big Picture: $Uri"
+    }
     Write-Log 'Steam tournait deja'
     return
 }
@@ -146,8 +163,17 @@ if (-not (Test-Path $SteamExe)) {
     Write-Log "AUCUN steam.exe a $SteamExe"
     return
 }
+$handover = Get-SteamLanguageHandover
+$language = @()
+if ($handover -and $handover.Name) { $language = @('-language', $handover.Name) }
+# Options go before '--': everything after it is read as URIs.
 if (Test-SteamHold) { return }
-if ($Mode -eq 'BigPicture') { Start-Process -FilePath $SteamExe -ArgumentList '-bigpicture' }
-elseif ($Mode -eq 'Game') { Start-Process -FilePath $SteamExe -ArgumentList '--', $Uri; Write-Log "game requested: $Uri" }
+if ($Mode -eq 'BigPicture') { Start-Process -FilePath $SteamExe -ArgumentList (@('-bigpicture') + $language) }
+elseif ($Mode -eq 'Game') {
+    Start-Process -FilePath $SteamExe -ArgumentList (@('-bigpicture') + $language + @('--', $Uri))
+    Write-Log "game requested over Big Picture: $Uri"
+}
+elseif ($language) { Start-Process -FilePath $SteamExe -ArgumentList $language }
 else { Start-Process -FilePath $SteamExe }
+Set-SteamLanguageWitness $handover
 Write-Log "Steam demarre ($Mode)"

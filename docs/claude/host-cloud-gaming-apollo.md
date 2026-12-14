@@ -103,3 +103,25 @@ The two fixed entries come first, the owner's web-UI entries last and untouched.
 - **Modèle**: `qwen3:14b` (9,3 GB) pour contrôle domotique/tool-calling. **Intégré dans HA** (intégration ollama native, entry `01KXQZ94NA6J956HDKSW72KZG5` → `conversation.qwen3_local` avec **llm_hass_api=assist** (contrôle domotique actif), think=false, num_ctx=8192 + `ai_task.qwen3_ai_task`). Config par API: flows REST `/api/config/config_entries/flow` + subentries `/api/config/config_entries/subentries/flow` (reconfigure = même POST + `subentry_id`); liste subentries via WS `config_entries/subentries/list`. Testé E2E: 9,7 s sur CPU; attendu 1-2 s sur GPU. NB: pendant que la VM a le GPU, l'agent HA local est down/lent → prévu de basculer sur Gemini (automatisation à faire).
 
 See `docs/system-audit.md` for complete infrastructure documentation.
+
+## Keeping the game in front of the stream (2026-12-14)
+
+Three measured causes of "the game goes back to the desktop", all in one Spyro session:
+
+- **Session tasks must not open a window in session 1.** `powershell.exe -WindowStyle Hidden`
+  creates its console before hiding it; a fullscreen game loses the foreground and minimises.
+  Every session task (stages 30, 34, 40) now runs through `conhost.exe --headless`
+  (`provision/assets/session-task.ps1`). The agent's window hook in `C:\nivuus\agent.log`
+  (`window DISCARDED ... processus=...`) is the cheapest oracle: it logs every window that
+  appears in the session, with its process, to the millisecond.
+- **A per-game entry opens Big Picture under the game** (`steam-launch.ps1 -Mode Game`):
+  `-bigpicture -- <uri>` on a cold start, `steam://open/bigpicture` then the URI on a running
+  Steam. Both measured on the guest.
+- **"Pick an app" (OpenWith.exe) opened 0.2 s after Apollo plugged its virtual X360 pad.**
+  `ms-gamingoverlay` has no handler on LTSC. `HKCU\Software\Microsoft\GameBar\UseNexusForGameBarEnabled=0`
+  was set by hand on the guest as a TEST; not in provisioning until a session proves it.
+
+**Steam's language** cannot be set through `HKCU\...\Valve\Steam\Language` (Steam writes
+`english` back at start, measured). `steam.exe -language <name>` sets it and it persists.
+`steam-language.ps1` hands it over once per Windows install, from the Windows user language,
+mapped with Steam's documented table; retro's `auto` mode then follows Steam.
