@@ -201,6 +201,60 @@ GUEST_SAMPLE=auth run_target
 [ "$(strikes)" = "0" ] && pass "strikes reset to 0" || fail "strikes=$(strikes)"
 teardown_sandbox
 
+# 2026-12-14: Spyro left open after the stream ended held the guest at 16-19 %
+# for hours and the VM never hibernated. The sample's third field is Steam's
+# RunningAppID.
+echo "[13d] a game runs, nobody streams, CPU busy -> one more strike, game logged"
+setup_sandbox
+GUEST_SAMPLE="6000000001 5000000001 996580" run_target
+[ "$(strikes)" = "2" ] && pass "strikes 1 -> 2 despite 16 % CPU" || fail "strikes=$(strikes)"
+grep -q "game=996580" "$SANDBOX/log" && pass "the journal names the game" || fail "log: $(cat "$SANDBOX/log")"
+[ "$(awk '{print $1}' "$SANDBOX/state/state")" = "6000000001" ] && pass "CPU baseline still stored" \
+    || fail "state=$(cat "$SANDBOX/state/state")"
+teardown_sandbox
+
+echo "[13e] a game runs and a stream is up -> active"
+setup_sandbox
+echo "ipv4 2 tcp 6 431999 ESTABLISHED src=192.168.0.10 dst=192.168.3.2 sport=50000 dport=47984 src=192.168.3.2 dst=192.168.0.10 sport=47984 dport=50000 [ASSURED]" \
+    > "$SANDBOX/conntrack"
+GUEST_SAMPLE="6000000001 5000000001 996580" run_target
+[ "$(strikes)" = "0" ] && pass "strikes reset to 0" || fail "strikes=$(strikes)"
+teardown_sandbox
+
+echo "[13f] an emulated game (shortcut ID above 2^31) runs, nobody streams -> one more strike"
+setup_sandbox
+GUEST_SAMPLE="6000000001 5000000001 2259902336" run_target
+[ "$(strikes)" = "2" ] && pass "strikes 1 -> 2" || fail "strikes=$(strikes)"
+teardown_sandbox
+
+echo "[13g] no game (RunningAppID 0) and CPU busy -> strikes reset, as before"
+setup_sandbox
+GUEST_SAMPLE="6000000001 5400000001 0" run_target
+[ "$(strikes)" = "0" ] && pass "strikes reset to 0" || fail "strikes=$(strikes)"
+teardown_sandbox
+
+echo "[13h] unreadable game field -> no game: the CPU decides"
+setup_sandbox
+GUEST_SAMPLE="6000000001 5400000001 abc" run_target
+[ "$(strikes)" = "0" ] && pass "strikes reset to 0" || fail "strikes=$(strikes)"
+teardown_sandbox
+
+echo "[13i] a game runs on the first pass after a wake -> counted, not reset"
+setup_sandbox
+echo "0 0 1" > "$SANDBOX/state/state"
+GUEST_SAMPLE="6000000001 5000000001 996580" run_target
+[ "$(strikes)" = "2" ] && pass "strikes 1 -> 2" || fail "strikes=$(strikes)"
+teardown_sandbox
+
+# The fake winvm cannot run PowerShell, so this one reads the query itself.
+# Steam killed during a game leaves RunningAppID standing (measured on the
+# guest, 2026-12-14): read without a live steam.exe, a stale ID would leave
+# the CPU out for good.
+echo "[13j] the guest query reads RunningAppID only while steam.exe runs"
+QUERY=$(sed -n "s/^GUEST_CPU_QUERY='\(.*\)'$/\1/p" "$TARGET")
+[[ "$QUERY" == *'$g = 0; if (Get-Process -Name steam -ErrorAction SilentlyContinue) { $g = (Get-ItemProperty -Path HKCU:\Software\Valve\Steam'*'RunningAppID }'* ]] \
+    && pass "RunningAppID gated on a live steam.exe" || fail "query: $QUERY"
+
 echo "[14] first pass after a wake (no baseline) -> strikes stay 0, baseline stored"
 setup_sandbox
 echo "0 0 0" > "$SANDBOX/state/state"

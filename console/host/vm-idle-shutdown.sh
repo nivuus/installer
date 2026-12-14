@@ -1,7 +1,8 @@
 #!/bin/bash
 # Shut down the Windows VM after sustained inactivity (energy saving).
 # Activity = established streaming/RDP flows to the VM, a desk app window, or
-# CPU usage measured INSIDE the guest.
+# CPU usage measured INSIDE the guest - unless that CPU belongs to a game
+# nobody is streaming (see "Activity check 2").
 # Wake-on-demand is provided by vm-trigger-47984.socket (re-armed here).
 # Run periodically by vm-idle-shutdown.timer.
 
@@ -113,8 +114,26 @@ fi
 # prefix is winrm_exec.py's AUTH_PREFIX (test_vm_idle_shutdown.sh reads it
 # from there). Note that the hibernation request below goes through WinRM too
 # and will fail the same way, so such a pass ends in the ACPI shutdown fallback.
+#
+# A GAME LEFT OPEN WITH NO CLIENT IS NOT ACTIVITY. A Moonlight game entry
+# starts the game detached, so it survives a disconnect on purpose: the next
+# connection finds it where it was, and hibernation keeps it there too. But a
+# game may keep working whether anyone watches or not: on 2026-12-14, with
+# Spyro Reignited left open and no stream, the guest read 16-19 % for hours,
+# the CPU test never saw the VM idle and it never hibernated. So when Steam
+# reports a game running and no flow or app window is up, the CPU signal is
+# left out, exactly as for the refused password. The same query reads Steam's
+# RunningAppID (HKCU\Software\Valve\Steam - WinRM logs in as the account
+# Steam runs under): the game's AppID while one runs, the shortcut's ID for an
+# emulated game, 0 otherwise (all three measured on the guest on 2026-12-14).
+# It is read ONLY while steam.exe runs: Steam killed during a game leaves the
+# value standing after the game is gone too (measured the same day), and a
+# stale ID would silence the CPU test for good - through a Windows update or a
+# provisioning run. Steam writes 0 back when it starts again. A missing or
+# unreadable value means "no game", which leaves the CPU test in charge as
+# before.
 WINRM_AUTH_PREFIX="error: guest rejected the credentials"
-GUEST_CPU_QUERY='$o = Get-CimInstance Win32_PerfRawData_PerfOS_Processor | Where-Object { $_.Name -eq "_Total" }; "$($o.Timestamp_Sys100NS) $($o.PercentProcessorTime)"'
+GUEST_CPU_QUERY='$o = Get-CimInstance Win32_PerfRawData_PerfOS_Processor | Where-Object { $_.Name -eq "_Total" }; $g = 0; if (Get-Process -Name steam -ErrorAction SilentlyContinue) { $g = (Get-ItemProperty -Path HKCU:\Software\Valve\Steam -ErrorAction SilentlyContinue).RunningAppID }; "$($o.Timestamp_Sys100NS) $($o.PercentProcessorTime) $g"'
 read PREV_T PREV_IDLE STRIKES < "$STATE_FILE" 2>/dev/null || { PREV_T=0; PREV_IDLE=0; STRIKES=0; }
 
 CPU_PCT=0
@@ -122,7 +141,8 @@ CPU_KNOWN=1
 CPU_REFUSED=0
 WINVM_ERR="$STATE_DIR/winvm.stderr"
 GUEST_SAMPLE_LINE=$(timeout 30 "$WINVM" --ps "$GUEST_CPU_QUERY" 2>"$WINVM_ERR" | tr -d "\r")
-if ! read -r GUEST_T GUEST_IDLE _ <<< "$GUEST_SAMPLE_LINE" \
+GAME_ID=0
+if ! read -r GUEST_T GUEST_IDLE GUEST_GAME _ <<< "$GUEST_SAMPLE_LINE" \
    || ! [[ "$GUEST_T" =~ ^[0-9]+$ && "$GUEST_IDLE" =~ ^[0-9]+$ ]]; then
     CPU_KNOWN=0
     GUEST_T=0
@@ -133,7 +153,10 @@ if ! read -r GUEST_T GUEST_IDLE _ <<< "$GUEST_SAMPLE_LINE" \
     else
         logger -t "$LOG_TAG" "guest CPU unavailable (winvm failed): counting this pass as active"
     fi
-elif [ "$PREV_T" -gt 0 ]; then
+else
+    [[ "${GUEST_GAME:-}" =~ ^[0-9]+$ ]] && GAME_ID=$((10#$GUEST_GAME))
+fi
+if [ "$CPU_KNOWN" -eq 1 ] && [ "$PREV_T" -gt 0 ]; then
     if [ "$GUEST_T" -gt "$PREV_T" ] && [ "$GUEST_IDLE" -ge "$PREV_IDLE" ]; then
         CPU_PCT=$(( 100 - (GUEST_IDLE - PREV_IDLE) * 100 / (GUEST_T - PREV_T) ))
     else
@@ -145,7 +168,7 @@ fi
 # --- Decide ---
 if [ "$FLOWS" -gt 0 ] || [ "$APP_ACTIVE" -eq 1 ]; then
     STRIKES=0
-elif [ "$CPU_REFUSED" -eq 1 ]; then
+elif [ "$CPU_REFUSED" -eq 1 ] || [ "$GAME_ID" -ne 0 ]; then
     STRIKES=$((STRIKES + 1))
 elif [ "$CPU_KNOWN" -eq 0 ] || [ "$CPU_PCT" -ge "$CPU_ACTIVE_THRESHOLD" ] \
    || [ "$CPU_PCT" -lt 0 ] || [ "$PREV_T" -eq 0 ]; then
@@ -155,7 +178,7 @@ else
 fi
 
 echo "$GUEST_T $GUEST_IDLE $STRIKES" > "$STATE_FILE"
-logger -t "$LOG_TAG" "flows=$FLOWS app=$APP_ACTIVE cpu=${CPU_PCT}% strikes=$STRIKES/$IDLE_STRIKES_LIMIT"
+logger -t "$LOG_TAG" "flows=$FLOWS app=$APP_ACTIVE game=$GAME_ID cpu=${CPU_PCT}% strikes=$STRIKES/$IDLE_STRIKES_LIMIT"
 
 if [ "$STRIKES" -ge "$IDLE_STRIKES_LIMIT" ]; then
     logger -t "$LOG_TAG" "VM idle for $((STRIKES * 10)) min - hibernating (session preserved)"

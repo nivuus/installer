@@ -62,6 +62,6 @@ scripts/tests/test_ha_cli_commands.sh       # 159 cases x2 (jq, no jq) against r
 console/tests/test_vm_wake_gate.py
 console/tests/test_handle_vm_start.sh       # 10 assertions on a fake virsh
 console/tests/test_vm_control.sh            # 12 assertions on fake systemctl and logger
-console/tests/test_vm_idle_shutdown.sh     # 11 assertions on fake virsh, logger and conntrack
+console/tests/test_vm_idle_shutdown.sh     # 44 assertions on fake virsh, logger and conntrack
 scripts/disk-maintenance.sh --dry-run       # ALWAYS this first when / fills up
 ```
