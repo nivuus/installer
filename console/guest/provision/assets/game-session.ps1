@@ -22,8 +22,17 @@
 
     A reconnection finds the game already running and starts watching at
     once. Returning early is never silent: the reason goes to the log.
+
+    -Close is the entry's prep-cmd "undo". Apollo runs it when the app is
+    TERMINATED - Quit in Moonlight, or another entry started - and never on a
+    plain disconnect, which only runs the pause commands (Apollo 0.4.6,
+    proc_t::terminate vs proc_t::pause). Without it, quitting ended the
+    stream and left the game running behind the next one (2026-12-16: Spyro
+    still playing under DiRT Showdown). It closes the game the way Apollo
+    closes an app it launched itself: ask its windows to close, wait, then
+    end what is left.
 #>
-param([string]$SteamAppId = '', [string]$MatchB64 = '')
+param([string]$SteamAppId = '', [string]$MatchB64 = '', [switch]$Close)
 
 $ErrorActionPreference = 'Continue'
 $Log = 'C:\nivuus\apollo\game-session.log'
@@ -35,6 +44,9 @@ $AppearDeadlineSeconds = 600
 # A game that restarts itself (launcher -> game, settings applied) disappears
 # for an instant; a game that was quit stays gone.
 $GraceSeconds = 5
+# How long a game asked to close gets before it is ended. Apollo's own
+# exit-timeout for the apps it launches is 5 s; a game saving on exit needs more.
+$CloseSeconds = 15
 
 function Write-Log([string]$Message) {
     try { Add-Content -Path $Log -Value ("{0}  {1}" -f (Get-Date -Format 's'), $Message) } catch { }
@@ -61,11 +73,75 @@ function Test-GameRunning {
     return $false
 }
 
+function Get-SteamGameDirs {
+    # Every library folder Steam knows, then this app's install directory in
+    # the one that holds its manifest.
+    $steam = (Get-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
+    if (-not $steam) { return @() }
+    $libs = @($steam -replace '/', '\')
+    $folders = Join-Path $steam 'steamapps\libraryfolders.vdf'
+    if (Test-Path $folders) {
+        foreach ($m in [regex]::Matches((Get-Content $folders -Raw), '"path"\s+"([^"]+)"')) {
+            $libs += $m.Groups[1].Value -replace '\\\\', '\'
+        }
+    }
+    foreach ($lib in ($libs | Select-Object -Unique)) {
+        $acf = Join-Path $lib "steamapps\appmanifest_$SteamAppId.acf"
+        if (-not (Test-Path $acf)) { continue }
+        $dir = [regex]::Match((Get-Content $acf -Raw), '"installdir"\s+"([^"]+)"').Groups[1].Value
+        if ($dir) { Join-Path $lib "steamapps\common\$dir\" }
+    }
+}
+
+function Get-GameProcesses {
+    $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
+    if ($SteamAppId) {
+        $dirs = @(Get-SteamGameDirs)
+        return @($all | Where-Object {
+            $path = $_.ExecutablePath
+            $path -and ($dirs | Where-Object { $path.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) })
+        })
+    }
+    # A shortcut: the launcher carrying the ROM, and everything it started
+    # (retro-launch.exe waits for its emulator).
+    $found = @($all | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($match) })
+    $ids = @($found | ForEach-Object { $_.ProcessId })
+    do {
+        $children = @($all | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId })
+        $found += $children
+        $ids += @($children | ForEach-Object { $_.ProcessId })
+    } while ($children.Count)
+    return $found
+}
+
+function Close-Game {
+    $procs = @(Get-GameProcesses)
+    if (-not $procs.Count) { Write-Log "close: $what is not running"; return }
+    foreach ($p in $procs) {
+        $proc = Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue
+        if ($proc -and $proc.MainWindowHandle -ne [IntPtr]::Zero) {
+            Write-Log "close: asking $($proc.ProcessName) ($($proc.Id)) to close: $($proc.CloseMainWindow())"
+        }
+    }
+    $left = $procs
+    $deadline = (Get-Date).AddSeconds($CloseSeconds)
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Milliseconds 500
+        $left = @($procs | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })
+        if (-not $left.Count) { Write-Log "close: $what closed"; return }
+    }
+    foreach ($p in $left) {
+        Write-Log "close: $($p.Name) ($($p.ProcessId)) still running after $CloseSeconds s - ended"
+        Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Test-GameUpdating {
     $SteamAppId -and ((Get-AppKey).Updating -eq 1)
 }
 
 $what = if ($SteamAppId) { "Steam app $SteamAppId" } else { "shortcut '$match'" }
+if ($Close) { Close-Game; return }
 Write-Log "--- watching $what"
 
 $deadline = (Get-Date).AddSeconds($AppearDeadlineSeconds)
