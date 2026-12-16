@@ -31,8 +31,15 @@
     still playing under DiRT Showdown). It closes the game the way Apollo
     closes an app it launched itself: ask its windows to close, wait, then
     end what is left.
+
+    -RunningSteamGame, with -Close only, is the "undo" of the Steam Big
+    Picture entry (apps.json.j2). That entry does not know which game will be
+    played in it, so the game to close is the one Steam reports running:
+    HKCU\Software\Valve\Steam RunningAppID, 0 when none. Without it, Quit on
+    that entry ended the stream and left the game running (2026-12-16: DiRT
+    Showdown opened from Big Picture, still running after Quit).
 #>
-param([string]$SteamAppId = '', [string]$MatchB64 = '', [switch]$Close)
+param([string]$SteamAppId = '', [string]$MatchB64 = '', [switch]$Close, [switch]$RunningSteamGame)
 
 $ErrorActionPreference = 'Continue'
 $Log = 'C:\nivuus\apollo\game-session.log'
@@ -52,6 +59,12 @@ function Write-Log([string]$Message) {
     try { Add-Content -Path $Log -Value ("{0}  {1}" -f (Get-Date -Format 's'), $Message) } catch { }
 }
 
+if ($RunningSteamGame) {
+    if (-not $Close) { Write-Log '-RunningSteamGame is only meaningful with -Close'; return }
+    $running = [string](Get-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).RunningAppID
+    if (-not $running -or $running -eq '0') { Write-Log 'close: no Steam game running'; return }
+    $SteamAppId = $running
+}
 if ($SteamAppId -and $SteamAppId -notmatch '^\d+$') { Write-Log "invalid SteamAppId '$SteamAppId'"; return }
 $match = ''
 if ($MatchB64) {

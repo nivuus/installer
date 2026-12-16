@@ -140,3 +140,9 @@ about `do`). Before this, quitting Spyro then starting DiRT left Spyro playing u
 library; shortcut: the launcher carrying the ROM and its descendants), calls
 `CloseMainWindow`, waits 15 s, then ends what is left, like Apollo does for its own apps.
 Measured: Spyro closed by itself in 9 s.
+
+The **Steam Big Picture** entry carries the same `do: ""` prep-cmd with
+`undo: "game-session.ps1 -RunningSteamGame -Close"`: it cannot know which game will be played
+in it, so `-RunningSteamGame` closes the one Steam reports in `HKCU\Software\Valve\Steam`
+`RunningAppID` (0 = none, logged and nothing closed). Before it, DiRT Showdown opened from
+Big Picture was still running after Quit (2026-12-16). The Desktop entry closes nothing.

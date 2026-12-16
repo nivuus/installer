@@ -37,11 +37,20 @@
   La petite fenetre du bureau survit a ce rendu logiciel ; Big Picture, qui
   repeint 5120x1440 en entier, non — d ou « ca ne laggue qu en Big Picture ».
 
-  AUCUN prep-cmd ICI, ET C EST UNE REGLE. Apollo attend la fin d un prep-cmd
-  AVANT de lancer l application. La maximisation vivait la et ne sortait jamais
-  avant son delai : 21:16:04 « Executing Do Cmd » -> 21:19:06 « Spawning
+  AUCUN « do » DE prep-cmd ICI, ET C EST UNE REGLE. Apollo attend la fin d un
+  « do » AVANT de lancer l application. La maximisation vivait la et ne sortait
+  jamais avant son delai : 21:16:04 « Executing Do Cmd » -> 21:19:06 « Spawning
   steam.exe », 182 secondes de retard a chaque session. Elle est passee dans
-  steam-session.ps1, qui tourne en parallele de Steam au lieu de le precede.
+  steam-session.ps1, qui tourne en parallele de Steam au lieu de le preceder.
+  Un « do » VIDE est saute par Apollo 0.4.6 et ne retarde rien.
+
+  Big Picture porte donc un prep-cmd au « do » vide et au seul « undo » :
+  game-session.ps1 -RunningSteamGame -Close. Apollo joue les « undo » quand
+  l application est TERMINEE (Quitter dans Moonlight, ou une autre entree
+  lancee), jamais sur une simple deconnexion. Quitter Big Picture ferme ainsi
+  le jeu Steam qu on y avait ouvert, comme le fait deja l entree d un jeu
+  (2026-12-16 : DiRT Showdown lance depuis Big Picture, encore ouvert apres
+  Quitter). Le Bureau n en porte pas : on y travaille, on n y joue pas.
 
   Les uuid sont DETERMINISTES et ne doivent jamais changer : un client Moonlight
   identifie ses raccourcis par uuid. Derivation :
@@ -83,6 +92,7 @@
       "virtual-display": true,
       "detached": ["powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\\nivuus\\apollo\\steam-launch.ps1 -Mode BigPicture"],
       "cmd": "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\\nivuus\\apollo\\steam-session.ps1 -Mode BigPicture",
+      "prep-cmd": [{"do": "", "undo": "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\\nivuus\\apollo\\game-session.ps1 -RunningSteamGame -Close", "elevated": false}],
       "allow-client-commands": false
     }{% for app in extra_apps %},
     {{ app | tojson }}{% endfor %}

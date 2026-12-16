@@ -263,6 +263,10 @@ for script in (assets / "game-session.ps1", GUEST / "apollo-library-covers.ps1",
     check(f"{script.name} is pure ASCII", script.read_bytes().isascii(), True)
 session = (assets / "game-session.ps1").read_text(encoding="utf-8")
 check("game-session.ps1 has a close mode", "[switch]$Close" in session and "Close-Game" in session, True)
+check("game-session.ps1 closes the game Steam reports running",
+      "[switch]$RunningSteamGame" in session and "RunningAppID" in session, True)
+check("the running-game mode only closes, never watches",
+      "if (-not $Close) { Write-Log '-RunningSteamGame is only meaningful with -Close'; return }" in session, True)
 check("a game is asked to close before it is ended",
       0 <= session.find("CloseMainWindow()") < session.find("Stop-Process"), True)
 check("close mode returns before watching", "if ($Close) { Close-Game; return }" in session, True)

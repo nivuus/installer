@@ -124,15 +124,26 @@ check("le mode est passe a la commande suivie",
 # l application. La maximisation vivait la et ne sortait jamais avant son delai,
 # soit 182 s de retard a chaque session (journal Apollo, 2026-08-26 :
 # 21:16:04 « Executing Do Cmd » -> 21:19:06 « Spawning steam.exe »).
+# Un « do » vide est saute : seul un « do » non vide retarde le lancement.
 check("aucune application ne bloque le demarrage avec un prep-cmd",
-      any("prep-cmd" in a for a in apps["apps"]), False)
+      any(p.get("do") for a in apps["apps"] for p in a.get("prep-cmd", [])), False)
+# Quitter Big Picture ferme le jeu Steam qu on y a ouvert (2026-12-16 : DiRT
+# Showdown encore ouvert apres Quitter). Le Bureau ne ferme rien.
+_undo = [p.get("undo", "") for p in bp.get("prep-cmd", [])]
+check("Big Picture ferme le jeu Steam en cours quand on quitte",
+      len(_undo) == 1 and _undo[0].endswith("game-session.ps1 -RunningSteamGame -Close"), True)
+check("Big Picture n'eleve pas sa commande de fermeture",
+      [p.get("elevated") for p in bp.get("prep-cmd", [])], [False])
+desk = next(a for a in apps["apps"] if a["name"] == "Desktop")
+check("le Bureau ne ferme aucun jeu", "prep-cmd" in desk, False)
 
 # Sans -WindowStyle Hidden, la commande suivie — qui vit toute la session —
 # laisse une fenetre de console PowerShell posee sur le bureau du client. Sur
 # une machine dont on a retire explorer.exe precisement pour qu'il ne reste
 # rien a l'ecran, ce serait le seul element d'interface Windows visible.
 for _app in apps["apps"]:
-    _cmds = [_app["cmd"]] + list(_app.get("detached", []))
+    _cmds = ([_app["cmd"]] + list(_app.get("detached", []))
+             + [p["undo"] for p in _app.get("prep-cmd", []) if p.get("undo")])
     check(f"{_app['name']} n ouvre aucune fenetre de console",
           all("-WindowStyle Hidden" in c for c in _cmds), True)
 
