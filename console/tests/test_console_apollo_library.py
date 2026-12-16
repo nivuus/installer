@@ -153,6 +153,11 @@ entry = lib.app_entry(steam, True)
 check("entry keeps the detached/cmd split", entry["detached"][0].endswith(
       "steam-launch.ps1 -Mode Game -Uri steam://rungameid/2483190"), True)
 check("entry tracks game-session.ps1", lib.is_generated(entry), True)
+prep = entry.get("prep-cmd") or [{}]
+check("entry closes its game when Apollo terminates it",
+      prep[0].get("undo", "").endswith(entry["cmd"].split("game-session.ps1 ", 1)[1] + " -Close"), True)
+check("the close command has no do: Apollo would wait for it before launching",
+      prep[0].get("do"), "")
 check("fixed entries are not generated", [lib.is_generated(a) for a in fixed], [False, False])
 check("no cover, no image-path", "image-path" in lib.app_entry(steam, False), False)
 
@@ -256,6 +261,11 @@ for name in GUEST_SCRIPTS:
 for script in (assets / "game-session.ps1", GUEST / "apollo-library-covers.ps1",
                GUEST / "apollo-library-inventory.ps1"):
     check(f"{script.name} is pure ASCII", script.read_bytes().isascii(), True)
+session = (assets / "game-session.ps1").read_text(encoding="utf-8")
+check("game-session.ps1 has a close mode", "[switch]$Close" in session and "Close-Game" in session, True)
+check("a game is asked to close before it is ended",
+      0 <= session.find("CloseMainWindow()") < session.find("Stop-Process"), True)
+check("close mode returns before watching", "if ($Close) { Close-Game; return }" in session, True)
 launch = (assets / "steam-launch.ps1").read_text(encoding="utf-8")
 check("steam-launch.ps1 knows Mode Game", "'Desktop', 'BigPicture', 'Game'" in launch, True)
 

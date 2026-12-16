@@ -128,3 +128,15 @@ Three measured causes of "the game goes back to the desktop", all in one Spyro s
 `english` back at start, measured). `steam.exe -language <name>` sets it and it persists.
 `steam-language.ps1` hands it over once per Windows install, from the Windows user language,
 mapped with Steam's documented table; retro's `auto` mode then follows Steam.
+
+## Quit closes the game, a disconnect does not (2026-12-16)
+
+Each generated entry carries `prep-cmd: [{do: "", undo: "game-session.ps1 <args> -Close"}]`.
+Apollo 0.4.6 runs prep `undo` commands in `proc_t::terminate` (Quit in Moonlight, or another
+entry started) and only `state-cmd` undo commands in `proc_t::pause` (plain disconnect). An
+empty `do` is skipped, so nothing delays the launch (the apps.json.j2 rule against prep-cmd is
+about `do`). Before this, quitting Spyro then starting DiRT left Spyro playing underneath.
+`-Close` finds the game's processes (Steam: executables under the app's `installdir` in any
+library; shortcut: the launcher carrying the ROM and its descendants), calls
+`CloseMainWindow`, waits 15 s, then ends what is left, like Apollo does for its own apps.
+Measured: Spyro closed by itself in 9 s.

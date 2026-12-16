@@ -17,7 +17,10 @@ apps.json.j2 depend on - read that header before changing it:
     Steam starts outside Apollo's process group, after the virtual display
     exists, so a disconnect never kills the game and CEF renders on the GPU;
   * "cmd" runs game-session.ps1, which only WATCHES the game. Its exit ends
-    the Moonlight session: quitting the game closes the stream.
+    the Moonlight session: quitting the game closes the stream;
+  * "prep-cmd" has only an "undo", game-session.ps1 -Close: Apollo runs it
+    when the app is terminated (Quit in Moonlight, another entry started),
+    never on a plain disconnect, so quitting the stream closes the game.
 
 IDENTITIES THAT MUST NOT MOVE. The uuid is uuid5 of the same namespace as the
 fixed entries, over "steam:<appid>" or "shortcut:<appid>": never the display
@@ -176,6 +179,10 @@ def app_entry(game: Game, has_cover: bool) -> dict:
         "virtual-display": True,
         "detached": [f"{_PS}steam-launch.ps1 -Mode Game -Uri steam://rungameid/{game.rungameid}"],
         "cmd": f"{_PS}game-session.ps1 {game.watch_args}",
+        # Quit in Moonlight closes the game too; a disconnect does not. No
+        # "do": Apollo waits for a do command before it launches anything.
+        "prep-cmd": [{"do": "", "undo": f"{_PS}game-session.ps1 {game.watch_args} -Close",
+                      "elevated": False}],
         "allow-client-commands": False,
     })
     return entry
